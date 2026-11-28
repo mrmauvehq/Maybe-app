@@ -710,7 +710,11 @@ async function buildReportPdf(PDFLib, rawText, subtitle) {
     const wait = addMsg("bot", att ? "Looking..." : "Thinking...");
     const requestId = (crypto.randomUUID ? crypto.randomUUID()
       : String(Date.now()) + "-" + Math.random().toString(16).slice(2));
-    const body = { message: text || "I attached a file - take a look and tell me what you see that matters.", history: chatHistory, request_id: requestId };
+    const hist = chatHistory.slice();
+    for (const p of loadPending()) {
+      if (p.q !== shown) hist.push({ role: "user", text: p.q + " [I asked this a moment ago and the answer is still on its way - there is no reply to it yet.]" });
+    }
+    const body = { message: text || "I attached a file - take a look and tell me what you see that matters.", history: hist, request_id: requestId };
     if (att) body.attachment = { mime_type: att.mime, data: att.data, name: att.name };
     inFlight.add(requestId);
     // A re-ask supersedes any still-waiting copy of the same question.
