@@ -265,7 +265,7 @@
   }
   function renderBot(el, text, opts) {
     opts = opts || {};
-    if (opts.pdfIntent && text.length > 280) {
+    if (false) { /* retired Nov 28, 2026: PDF-first swap - answers render inline now, PDF via the Save as PDF button */
       const bodyText = stripTapLine(text);
       el.innerHTML = "";
       const linkDiv = document.createElement("div");
@@ -693,7 +693,10 @@ async function buildReportPdf(PDFLib, rawText, subtitle) {
     const inp = $("chatInput");
     const text = inp.value.trim();
     if (!text && !pendingAtt) return;
+    if (listening && recog) { try { recog.abort(); } catch (e) {} listening = false; $("micBtn").classList.remove("rec"); }
     inp.value = "";
+    inp.dispatchEvent(new Event("input", { bubbles: true }));
+    inp.blur(); inp.focus();
     const att = pendingAtt; clearAtt();
     const shown = text || (att && att.kind === "video" ? "(sent a video)" : "(sent a photo)");
     const bubble = addMsg("me", shown);
@@ -731,7 +734,7 @@ async function buildReportPdf(PDFLib, rawText, subtitle) {
       }
     } else if (data && data.error) { reply = data.error; delivered = true; }
     else { reply = (data && data.reply) || "Empty answer."; delivered = true; }
-    renderBot(wait, reply, { pdfIntent: /\b(pdf|report|write[-\s]?up|brief|memo|document)\b/i.test(text) });
+    renderBot(wait, reply);
     if (delivered) {
       chatHistory.push({ role: "user", text: shown }, { role: "model", text: reply });
       savePending(loadPending().filter((x) => x.id !== requestId));
