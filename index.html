@@ -64,6 +64,15 @@
   .chip button { width:auto; padding:0 4px; background:none; color:var(--plum); font-size:15px; }
   .msg img.att { display:block; max-width:100%; border-radius:8px; margin-top:8px; }
   .msg .attname { font-size:13px; opacity:.75; margin-top:6px; }
+  /* Mobile card tightening (Nov 30, 2026, Jay's direction): on narrow screens the
+     stacked insets (page padding + card padding + bubble margin) ate ~a third of
+     the width. Pull them in so answer text runs wider and scrolls less. */
+  @media (max-width:700px) {
+    .wrap { padding-left:8px; padding-right:8px; }
+    .card { padding:10px; }
+    .msg { padding:9px 10px; }
+    .msg.bot { margin-right:12px; }
+  }
 </style>
 </head>
 <body>
@@ -256,6 +265,35 @@
     return t.replace(/\n*\s*Tap \*\*Save as PDF\*\*[^\n]*$/i, "")
             .replace(/\n*\s*Tap Save as PDF[^\n]*$/i, "").trim();
   }
+  function boldLead(t) {
+    // Bold the first sentence of the opening paragraph so the verdict lands
+    // before any scrolling (Nov 30, 2026, Jay's direction). Plain paragraphs
+    // only: headings, bullets, numbered lists and tables stand as they are.
+    // Display only - the original text still feeds the PDF export untouched.
+    const lines = String(t).split("\n");
+    for (let i = 0; i < lines.length; i++) {
+      const tr = lines[i].trim();
+      if (!tr) continue;
+      if (/^#{1,4}\s/.test(tr) || /^[-*•]\s/.test(tr) || /^\d+[.)]\s/.test(tr) ||
+          tr.startsWith("|") || /^-{3,}$/.test(tr) || /^\*{3,}$/.test(tr)) return t;
+      if (tr.includes("**")) return t;
+      let cut = -1;
+      const re = /[.!?](?=\s|$)/g;
+      let m;
+      while ((m = re.exec(tr)) !== null) {
+        const before = tr.slice(0, m.index).trimEnd();
+        const lastWord = before.split(/\s+/).pop() || "";
+        if (m.index >= 18 && lastWord.replace(/[^A-Za-z]/g, "").length > 1) { cut = m.index; break; }
+      }
+      if (cut < 0) {
+        if (tr.length <= 220 && /[.!?]$/.test(tr)) cut = tr.length - 1;
+        else return t;
+      }
+      lines[i] = "**" + tr.slice(0, cut + 1) + "**" + tr.slice(cut + 1);
+      return lines.join("\n");
+    }
+    return t;
+  }
   function makeLead(t) {
     const blocks = t.split(/\n\s*\n/).filter((b) => b.trim().length);
     let lead = blocks[0] || t;
@@ -290,7 +328,7 @@
       $("chatLog").scrollTop = $("chatLog").scrollHeight;
       return;
     }
-    let html = mdHtml(text);
+    let html = mdHtml(boldLead(text));
     const m = text.match(/https:\/\/drive\.google\.com\/file\/d\/[A-Za-z0-9_-]+[^\s<]*/);
     if (m) {
       html += '<a class="vidbtn" href="' + m[0] + '" target="_blank" rel="noopener">\u25B6 Watch the video</a>';
