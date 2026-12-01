@@ -430,7 +430,7 @@ async function buildReportPdf(PDFLib, rawText, subtitle) {
   for (let k = 0; k < rawLines.length; k++) {
     if (rawLines[k].trim() === "[[cards]]") { cardMode = true; rawLines.splice(k, 1); break; }
   }
-  // Tenant stamp, parsed from a "Prepared for X - exported Y" subtitle.
+  // Client stamp, parsed from a "Prepared for X - exported Y" subtitle.
   let stamp = null;
   const stampMatch = clean(subtitle).match(/^Prepared for (.+?) - exported (.+)$/i);
   if (stampMatch) stamp = { name: stampMatch[1], date: stampMatch[2] };
@@ -907,7 +907,7 @@ async function buildReportPdf(PDFLib, rawText, subtitle) {
     if (data && data.doc_url) {
       const a = document.createElement("a");
       a.href = data.doc_url; a.target = "_blank"; a.rel = "noopener";
-      a.textContent = "Open " + (data.doc_name || "the document");
+      a.textContent = "Open document";
       a.style.cssText = "display:inline-block;margin-top:10px;padding:7px 16px;border:1.5px solid #915F6D;border-radius:999px;color:#915F6D;text-decoration:none;font-weight:600;";
       wait.appendChild(document.createElement("br"));
       wait.appendChild(a);
