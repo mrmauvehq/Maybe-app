@@ -109,7 +109,7 @@
         </button>
         <button class="sendbtn" id="chatSend" title="Send" aria-label="Send">↑</button>
       </div>
-      <input type="file" id="filePick" accept="image/*,video/*" style="display:none">
+      <input type="file" id="filePick" accept="image/*,video/*,.pdf,application/pdf" style="display:none">
     </div>
 
     <div class="muted" style="text-align:center">Mauve - the Concierge is the door.</div>
@@ -263,7 +263,8 @@
   }
   function stripTapLine(t) {
     return t.replace(/\n*\s*Tap \*\*Save as PDF\*\*[^\n]*$/i, "")
-            .replace(/\n*\s*Tap Save as PDF[^\n]*$/i, "").trim();
+            .replace(/\n*\s*Tap Save as PDF[^\n]*$/i, "")
+            .replace(/\n*\[\[cards\]\]\n*/g, "\n").trim();
   }
   function boldLead(t) {
     // Bold the first sentence of the opening paragraph so the verdict lands
@@ -345,6 +346,7 @@
     $("chatLog").scrollTop = $("chatLog").scrollHeight;
   }
   let pendingAtt = null; // { mime, data (base64), name, kind, previewUrl }
+  let pendingIntake = null; // staged intake_id awaiting a "file it"
   function clearAtt() {
     pendingAtt = null;
     $("attChip").style.display = "none";
@@ -357,6 +359,13 @@
     if (!f) return;
     const isImg = f.type.startsWith("image/");
     const isVid = f.type.startsWith("video/");
+    const isPdf = f.type === "application/pdf" || /\.pdf$/i.test(f.name);
+    if (isPdf) {
+      pendingAtt = { mime: "application/pdf", data: null, name: f.name, kind: "file", file: f, previewUrl: null };
+      $("attName").textContent = "Document: " + f.name;
+      $("attChip").style.display = "flex";
+      return;
+    }
     if (!isImg && !isVid) { addMsg("bot", "That file type will not work - send a photo or a video."); return; }
     if (isVid && f.size > 12 * 1024 * 1024) {
       addMsg("bot", "That video is too large for the live door (12 MB cap) - trim it or send a shorter clip.");
@@ -412,6 +421,20 @@ async function buildReportPdf(PDFLib, rawText, subtitle) {
     if (/^#\s+/.test(t)) { title = plain(t.replace(/^#\s+/, "")).toUpperCase(); rawLines.splice(k, 1); }
     break;
   }
+  // "[[cards]]" on its own line (directory lists, Nov 30, 2026): each
+  // ### entry gets a hexagon beside its name, filled with the next shade
+  // of the five-shade mauve family - the color lives at the name only
+  // (Jay's correction). The line is a renderer instruction only -
+  // stripTapLine hides it in chat.
+  let cardMode = false;
+  for (let k = 0; k < rawLines.length; k++) {
+    if (rawLines[k].trim() === "[[cards]]") { cardMode = true; rawLines.splice(k, 1); break; }
+  }
+  // Tenant stamp, parsed from a "Prepared for X - exported Y" subtitle.
+  let stamp = null;
+  const stampMatch = clean(subtitle).match(/^Prepared for (.+?) - exported (.+)$/i);
+  if (stampMatch) stamp = { name: stampMatch[1], date: stampMatch[2] };
+  const spaced = (s) => s.split("").join(" ");
 
   function newPage(first) {
     page = doc.addPage([W, H]); y = H - M;
@@ -419,9 +442,24 @@ async function buildReportPdf(PDFLib, rawText, subtitle) {
       let ts = 16.5;
       while (ts > 11 && FB.widthOfTextAtSize(title, ts) > CW) ts -= 0.5;
       page.drawText(title, { x: M, y: y - 6, size: ts, font: FB, color: PLUM });
-      y -= 24;
-      page.drawText(clean(subtitle), { x: M, y, size: 9, font: F, color: GREY });
-      y -= 10;
+      if (stamp) {
+        // The stamp as a garment label (Gia's design, Nov 30, 2026):
+        // right-aligned micro caps, the brand set like a masthead in
+        // plum, one small hexagon. Restrained - it reads as a label,
+        // not a warning.
+        const rx = W - M;
+        const l1 = spaced("PREPARED FOR"), l3 = spaced("EXPORTED " + stamp.date.toUpperCase());
+        const nm = stamp.name.toUpperCase();
+        page.drawText(l1, { x: rx - F.widthOfTextAtSize(l1, 6.5), y: y - 4, size: 6.5, font: F, color: GREY });
+        page.drawText(nm, { x: rx - FB.widthOfTextAtSize(nm, 13), y: y - 19, size: 13, font: FB, color: PLUM });
+        page.drawText(l3, { x: rx - F.widthOfTextAtSize(l3, 6.5), y: y - 29, size: 6.5, font: F, color: GREY });
+        if (page.drawSvgPath) page.drawSvgPath(HEXSM, { x: rx - FB.widthOfTextAtSize(nm, 13) - 12, y: y - 14, color: PLUM });
+        y -= 38;
+      } else {
+        y -= 24;
+        page.drawText(clean(subtitle), { x: M, y, size: 9, font: F, color: GREY });
+        y -= 10;
+      }
       page.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 1.4, color: PLUM });
       y -= 24;
     }
@@ -520,6 +558,41 @@ async function buildReportPdf(PDFLib, rawText, subtitle) {
       ensure(88); y -= 2;
       drawPara(text, 10.3, { bold: true, color: PLUM, after: 4 });
     }
+  }
+  // Entry headings (Nov 30, 2026, Jay's direction, corrected same day):
+  // in card mode the color lives at the name only - a filled hexagon
+  // beside each ### entry name, cycling the five-shade mauve family.
+  // The entry itself stays plain: heading, then its bullets, no box.
+  const SHADES = [
+    [0.569, 0.373, 0.427], // Mauve Taupe #915F6D
+    [0.522, 0.490, 0.549], // Monet's Fog #857D8C
+    [0.718, 0.518, 0.655], // Opera Mauve #B784A7
+    [0.831, 0.451, 0.831], // French Mauve #D473D4
+    [0.878, 0.690, 1.000], // Mauve #E0B0FF
+  ];
+  let cardCount = 0;
+  const HEX = "M 5.5 0 L 2.75 4.76 L -2.75 4.76 L -5.5 0 L -2.75 -4.76 L 2.75 -4.76 Z";
+  const HEXSM = "M 4 0 L 2 3.46 L -2 3.46 L -4 0 L -2 -3.46 L 2 -3.46 Z";
+  function drawCard(headingText, bodyLines) {
+    const items = [];
+    let para = [];
+    const flush = () => { if (para.length) { items.push({ bullet: false, text: para.join(" ") }); para = []; } };
+    for (const raw of bodyLines) {
+      const t = raw.trim();
+      if (!t) { flush(); continue; }
+      if (/^[-*]\s+/.test(t) || t.startsWith("\u2022 ")) { flush(); items.push({ bullet: true, text: t.replace(/^[-*\u2022]\s+/, "") }); continue; }
+      para.push(t);
+    }
+    flush();
+    const shade = SHADES[cardCount % SHADES.length]; cardCount++;
+    const headLines = wrapRuns(headingText, 10.8, CW - 17, true);
+    ensure(headLines.length * (10.8 * 1.45) + 30);
+    y -= 3;
+    if (page.drawSvgPath) page.drawSvgPath(HEX, { x: M + 6, y: y + 3, color: rgb(shade[0], shade[1], shade[2]) });
+    for (const line of headLines) { drawLine(line, M + 17, 10.8, DARK); y -= 10.8 * 1.45; }
+    y -= 4;
+    for (const it of items) drawPara(it.text, 10.3, it.bullet ? { indent: 14, after: 3, marker: "-" } : {});
+    y -= 6;
   }
   function drawTable(rows) {
     const cols = Math.max.apply(null, rows.map(r => r.length));
@@ -646,7 +719,17 @@ async function buildReportPdf(PDFLib, rawText, subtitle) {
       y -= 9; i++; continue;
     }
     const hm = t.match(/^(#{1,6})\s+(.*)$/);
-    if (hm) { flushPara(); drawHeading(plain(hm[2]), Math.min(hm[1].length, 4)); i++; continue; }
+    if (hm) {
+      flushPara();
+      if (cardMode && hm[1].length === 3) {
+        const body = [];
+        let j = i + 1;
+        while (j < lines.length && !/^#{1,6}\s+/.test(lines[j].trim()) && !/^-{3,}$/.test(lines[j].trim())) { body.push(lines[j]); j++; }
+        drawCard(plain(hm[2]), body);
+        i = j; continue;
+      }
+      drawHeading(plain(hm[2]), Math.min(hm[1].length, 4)); i++; continue;
+    }
     if (/^\*\*[^*]+\*\*$/.test(t)) { flushPara(); ensure(90); drawPara(plain(t), 10.8, { bold: true, after: 4 }); i++; continue; }
     if (/^[-*]\s+/.test(t) || t.startsWith("\u2022 ")) {
       flushPara();
@@ -665,8 +748,15 @@ async function buildReportPdf(PDFLib, rawText, subtitle) {
   flushPara();
 
   const pages = doc.getPages();
+  // Stamped documents close with a micro license line, centered and
+  // letter-spaced - label language, not a legal shout (Nov 30, 2026).
   pages.forEach((p, idx) => {
-    p.drawText("Mauve - the Concierge is the door.", { x: M, y: 30, size: 8, font: F, color: GREY });
+    if (stamp) {
+      const fl = spaced("PREPARED FOR " + stamp.name.toUpperCase() + " - LICENSED, NOT TRANSFERABLE");
+      p.drawText(fl, { x: (W - F.widthOfTextAtSize(fl, 6)) / 2, y: 30, size: 6, font: F, color: GREY });
+    } else {
+      p.drawText("Mauve - the Concierge is the door.", { x: M, y: 30, size: 8, font: F, color: GREY });
+    }
     const label = "Page " + (idx + 1) + " of " + pages.length;
     p.drawText(label, { x: W - M - F.widthOfTextAtSize(label, 8), y: 30, size: 8, font: F, color: GREY });
   });
@@ -693,7 +783,19 @@ async function buildReportPdf(PDFLib, rawText, subtitle) {
   async function makePdfUrl(text) {
     const now = new Date();
     const dateStr = now.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
-    const bytes = await buildReportPdf(window.PDFLib, text, "Concierge report - " + dateStr);
+    // Directory lists ([[cards]] documents) are stamped with the brand the
+    // list was prepared for and the export date (Nov 30, 2026).
+    let subtitle = "Concierge report - " + dateStr;
+    if (String(text).includes("[[cards]]")) {
+      try {
+        const { data: mem } = await sb.from("brand_members").select("brand_id").limit(1);
+        if (mem && mem.length) {
+          const { data: br } = await sb.from("brands").select("name").eq("brand_id", mem[0].brand_id).limit(1);
+          if (br && br.length && br[0].name) subtitle = "Prepared for " + br[0].name + " - exported " + dateStr;
+        }
+      } catch (e) { /* stamp is best-effort; the export still works */ }
+    }
+    const bytes = await buildReportPdf(window.PDFLib, text, subtitle);
     const blob = new Blob([bytes], { type: "application/pdf" });
     const fname = "mauve-report-" + now.toISOString().slice(0, 10) + ".pdf";
     lastPdf = { blob: blob, fname: fname };
@@ -736,7 +838,7 @@ async function buildReportPdf(PDFLib, rawText, subtitle) {
     inp.dispatchEvent(new Event("input", { bubbles: true }));
     inp.blur(); inp.focus();
     const att = pendingAtt; clearAtt();
-    const shown = text || (att && att.kind === "video" ? "(sent a video)" : "(sent a photo)");
+    const shown = text || (att ? (att.kind === "video" ? "(sent a video)" : att.kind === "file" ? "(sent a document)" : "(sent a photo)") : "");
     const bubble = addMsg("me", shown);
     if (att && att.kind === "image" && att.previewUrl) {
       const im = document.createElement("img");
@@ -752,15 +854,33 @@ async function buildReportPdf(PDFLib, rawText, subtitle) {
     for (const p of loadPending()) {
       if (p.q !== shown) hist.push({ role: "user", text: p.q + " [I asked this a moment ago and the answer is still on its way - there is no reply to it yet.]" });
     }
-    const body = { message: text || "I attached a file - take a look and tell me what you see that matters.", history: hist, request_id: requestId };
-    if (att) body.attachment = { mime_type: att.mime, data: att.data, name: att.name };
+    let intakeBody = null, uploadFailed = false;
+    if (att && att.kind === "file") {
+      let upPath = null;
+      try {
+        const { data: mem } = await sb.from("brand_members").select("brand_id").limit(1);
+        if (mem && mem.length) {
+          upPath = mem[0].brand_id + "/ledger/" + att.name;
+          const up = await sb.storage.from("vault-files").upload(upPath, att.file, { contentType: "application/pdf", upsert: true });
+          if (up.error) upPath = null;
+        }
+      } catch (e) { upPath = null; }
+      if (upPath) intakeBody = { message: text || "File this document.", action: "intake_stage", storage_path: upPath, request_id: requestId };
+      else uploadFailed = true;
+    } else if (pendingIntake && /^\s*(file it|yes[, ]+file it|file)\s*[.!]?\s*$/i.test(text)) {
+      intakeBody = { message: text, action: "intake_approve", intake_id: pendingIntake, request_id: requestId };
+    }
+    const body = intakeBody || { message: text || "I attached a file - take a look and tell me what you see that matters.", history: hist, request_id: requestId };
+    if (att && !intakeBody) body.attachment = { mime_type: att.mime, data: att.data, name: att.name };
     inFlight.add(requestId);
     // A re-ask supersedes any still-waiting copy of the same question.
     const pend0 = loadPending().filter((x) => x.q !== shown);
     pend0.push({ id: requestId, q: shown, ts: Date.now() }); savePending(pend0);
-    const { data, error } = await sb.functions.invoke("concierge", { body });
+    let data = null, error = null;
+    if (!uploadFailed) { const r = await sb.functions.invoke("concierge", { body }); data = r.data; error = r.error; }
     let reply = null, delivered = false;
-    if (error) {
+    if (uploadFailed) { reply = "The document didn't reach your vault - nothing was filed. Try sending it again."; delivered = true; }
+    else if (error) {
       // The connection may have dropped while the Concierge finished -
       // check the mailbox before calling it a failure.
       try {
@@ -776,6 +896,8 @@ async function buildReportPdf(PDFLib, rawText, subtitle) {
       }
     } else if (data && data.error) { reply = data.error; delivered = true; }
     else { reply = (data && data.reply) || "Empty answer."; delivered = true; }
+    if (data && data.intake_id) pendingIntake = data.intake_id;
+    if (intakeBody && intakeBody.action === "intake_approve" && delivered && data && !data.error) pendingIntake = null;
     renderBot(wait, reply);
     if (delivered) {
       chatHistory.push({ role: "user", text: shown }, { role: "model", text: reply });
