@@ -860,7 +860,7 @@ async function buildReportPdf(PDFLib, rawText, subtitle) {
       try {
         const { data: mem } = await sb.from("brand_members").select("brand_id").limit(1);
         if (mem && mem.length) {
-          upPath = mem[0].brand_id + "/ledger/" + att.name;
+          upPath = mem[0].brand_id + "/ledger/suppliers/" + att.name;
           const up = await sb.storage.from("vault-files").upload(upPath, att.file, { contentType: "application/pdf", upsert: true });
           if (up.error) upPath = null;
         }
