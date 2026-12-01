@@ -872,6 +872,8 @@ async function buildReportPdf(PDFLib, rawText, subtitle) {
       else uploadFailed = true;
     } else if (pendingIntake && /^\s*(file it|yes[, ]+file it|file)\s*[.!]?\s*$/i.test(text)) {
       intakeBody = { message: text, action: "intake_approve", intake_id: pendingIntake, request_id: requestId };
+    } else if (!att && (/\b(give|send|fetch|download|retrieve|pull up|open)\b[^.!?]*\b(document|file|pdf|agreement|contract|invoice|receipt|tiers|tech pack)\b/i.test(text) || /\bshow me the\b[^.!?]*\b(document|file|pdf)\b/i.test(text))) {
+      intakeBody = { message: text, action: "doc_fetch", query: text, request_id: requestId };
     }
     const body = intakeBody || { message: text || "I attached a file - take a look and tell me what you see that matters.", history: hist, request_id: requestId };
     if (att && !intakeBody) body.attachment = { mime_type: att.mime, data: att.data, name: att.name };
@@ -902,6 +904,14 @@ async function buildReportPdf(PDFLib, rawText, subtitle) {
     if (data && data.intake_id) pendingIntake = data.intake_id;
     if (intakeBody && intakeBody.action === "intake_approve" && delivered && data && !data.error) pendingIntake = null;
     renderBot(wait, reply);
+    if (data && data.doc_url) {
+      const a = document.createElement("a");
+      a.href = data.doc_url; a.target = "_blank"; a.rel = "noopener";
+      a.textContent = "Open " + (data.doc_name || "the document");
+      a.style.cssText = "display:inline-block;margin-top:10px;padding:7px 16px;border:1.5px solid #915F6D;border-radius:999px;color:#915F6D;text-decoration:none;font-weight:600;";
+      wait.appendChild(document.createElement("br"));
+      wait.appendChild(a);
+    }
     if (delivered) {
       chatHistory.push({ role: "user", text: shown }, { role: "model", text: reply });
       savePending(loadPending().filter((x) => x.id !== requestId));
