@@ -860,7 +860,10 @@ async function buildReportPdf(PDFLib, rawText, subtitle) {
       try {
         const { data: mem } = await sb.from("brand_members").select("brand_id").limit(1);
         if (mem && mem.length) {
-          upPath = mem[0].brand_id + "/ledger/inbox/" + att.name;
+          let upName = att.name;
+        const nm = (text || "").match(/(?:call|name)\s+this\s+(.+)/i);
+        if (nm) { let n = nm[1].trim().replace(/[\\/:*?"<>|]/g, "").replace(/\s+/g, "_"); if (n) { if (!/\.pdf$/i.test(n)) n += ".pdf"; upName = n; } }
+        upPath = mem[0].brand_id + "/ledger/inbox/" + upName;
           const up = await sb.storage.from("vault-files").upload(upPath, att.file, { contentType: "application/pdf", upsert: true });
           if (up.error) upPath = null;
         }
