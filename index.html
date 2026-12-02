@@ -183,6 +183,19 @@
   const $ = id => document.getElementById(id);
   const money = n => "$" + Number(n).toLocaleString("en-US", {minimumFractionDigits: 2, maximumFractionDigits: 2});
 
+  // External documents open in a new window so the reader stays in
+  // Mauve. Some containers ignore target="_blank" on a plain tap and
+  // navigate this window away instead, so the window is opened from
+  // the tap itself; only when that succeeds is the anchor's own
+  // navigation stopped. Where a new window is refused, the tap falls
+  // back to the anchor's normal behavior.
+  document.addEventListener("click", function (e) {
+    var a = e.target && e.target.closest ? e.target.closest("a[target=\"_blank\"]") : null;
+    if (!a || !a.href) return;
+    var w = window.open(a.href, "_blank", "noopener");
+    if (w) e.preventDefault();
+  });
+
   async function showDesk() {
     $("loginView").style.display = "none";
     $("deskView").style.display = "block";
