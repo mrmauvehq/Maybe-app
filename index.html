@@ -60,6 +60,20 @@
   .micbtn.rec { background:var(--plum); color:#fff; }
   .wirerow { display:flex; gap:10px; padding:10px 0; border-top:1px solid var(--line); align-items:flex-start; }
   .hex { flex:none; width:11px; height:12px; margin-top:3px; clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%); }
+  .tabbar { display:flex; gap:6px; margin:2px 0 14px; }
+  .tabbtn { flex:1; background:#fff; color:#7a6a70; border:1px solid var(--line); border-radius:9px; padding:9px 0; font-size:12.5px; font-weight:600; letter-spacing:1.6px; width:auto; }
+  .tabbtn.active { background:var(--plum); color:#fff; border-color:var(--plum); }
+  .hexrail { display:flex; gap:5px; align-items:flex-end; margin:10px 0 8px; }
+  .hexrail .rule { flex:1; border-bottom:2px solid var(--plum); margin-bottom:2px; }
+  .fr-title { font-size:24px; font-weight:700; letter-spacing:2.6px; color:var(--plum); font-family:"Arial Narrow", Arial, sans-serif; }
+  .fr-date { font-size:9.5px; letter-spacing:1.5px; color:#7a6a70; text-align:right; line-height:1.7; text-transform:uppercase; }
+  .fr-kicker { font-size:9.5px; letter-spacing:2px; color:#7a6a70; text-transform:uppercase; }
+  .fr-chip { display:inline-block; font-size:9px; font-weight:700; letter-spacing:1.8px; color:#fff; background:#915F6D; padding:3px 8px; border-radius:3px; }
+  .fr-lead { font-family:Georgia, "Times New Roman", serif; font-size:22px; line-height:1.25; margin-top:9px; }
+  .fr-lead a { color:var(--ink); text-decoration:none; }
+  .fr-meta { font-size:10px; letter-spacing:1.1px; color:#7a6a70; margin-top:6px; text-transform:uppercase; }
+  .fr-foot { text-align:center; font-size:9px; letter-spacing:2.4px; color:#7a6a70; margin-top:12px; text-transform:uppercase; }
+  .dropbox { border:1.5px dashed #B784A7; border-radius:10px; padding:10px 12px; margin-top:12px; }
   .wirehead { flex:1; font-size:14.5px; line-height:1.35; }
   .wirehead a { color:var(--ink); text-decoration:none; }
   .wiremeta { flex:none; font-size:10px; color:#7a6a70; text-align:right; letter-spacing:.5px; }
@@ -101,11 +115,16 @@
         <div class="sub" id="whoLine">The Concierge</div>
       </div>
       <div>
-        <button class="ghost" id="wireToggle">Front Row</button>
         <button class="ghost" id="signOut">Sign out</button>
       </div>
     </div>
 
+    <div class="tabbar">
+      <button class="tabbtn active" id="tabConcierge">CONCIERGE</button>
+      <button class="tabbtn" id="tabFrontRow">FRONT ROW</button>
+    </div>
+
+    <div id="pageConcierge">
     <div class="card">
       <h2>The Concierge</h2>
       <div class="chatlog" id="chatLog"></div>
@@ -120,11 +139,36 @@
       </div>
       <input type="file" id="filePick" accept="image/*,video/*,.pdf,application/pdf" style="display:none">
     </div>
+    </div>
 
-    <div class="card" id="wireCard" style="display:none">
-      <h2>Front Row</h2>
-      <div class="muted">The wire - headlines from the trade, pulled five times a day. Headlines only; the Concierge has not read these pieces.</div>
+    <div id="pageFrontRow" style="display:none">
+    <div class="card">
+      <div class="row" style="margin:0; align-items:flex-end">
+        <div class="fr-title">FRONT ROW</div>
+        <div class="fr-date" id="frDate"></div>
+      </div>
+      <div class="hexrail"><span class="hex" style="background:#915F6D"></span><span class="hex" style="background:#857D8C"></span><span class="hex" style="background:#B784A7"></span><span class="hex" style="background:#D473D4"></span><span class="hex" style="background:#E0B0FF"></span><span class="rule"></span></div>
+      <div class="fr-kicker">Primary documents - read in full by the Concierge</div>
       <div id="wireList"></div>
+      <div class="dropbox">
+        <div style="display:flex; gap:8px">
+          <input type="url" id="dropUrl" placeholder="Drop a document link - a release, a filing, a notice" style="flex:1; margin:0">
+          <select id="dropCat">
+            <option value="">Tag (optional)</option>
+            <option value="earnings_margin">Earnings</option>
+            <option value="leadership">Leadership</option>
+            <option value="m_and_a">Deals</option>
+            <option value="tariffs_trade">Tariffs &amp; trade</option>
+            <option value="supply_chain">Supply chain</option>
+            <option value="retail_wholesale">Retail</option>
+            <option value="compliance">Compliance</option>
+          </select>
+          <button class="ghost" id="dropBtn">Add</button>
+        </div>
+        <div class="muted" id="dropMsg" style="padding-top:6px"></div>
+      </div>
+      <div class="fr-foot">Mauve - Front Row - five pulls a day</div>
+    </div>
     </div>
 
     <div class="muted" style="text-align:center">Mauve - the Concierge is the door.</div>
@@ -173,11 +217,13 @@
   };
   $("signOut").onclick = async () => { await sb.auth.signOut(); location.reload(); };
 
-  // Front Row wire (Dec 1, 2026): headlines from wire_items, newest
-  // first, hexagon in the next mauve shade beside each headline -
-  // the same look as the directory lists. WATCH marks a flagged
-  // headline. Headlines link out to the piece itself.
+  // Front Row feed (Dec 2, 2026): primary documents from clean_feed,
+  // newest first, hexagon in the next mauve shade beside each title -
+  // the same look as the directory lists. Titles link out to the
+  // document itself. The trade-press radar never appears here.
   const WIRE_SHADES = ["#915F6D", "#857D8C", "#B784A7", "#D473D4", "#E0B0FF"];
+  const FEED_SOURCE_LABEL = { edgar: "SEC filing", ir: "Company release", federal_register: "Federal Register", crossed: "Primary document", radar_drop: "Dropped document" };
+  const FEED_CAT_LABEL = { earnings_margin: "Earnings", tariffs_trade: "Tariffs & trade", m_and_a: "Deals", leadership: "Leadership", supply_chain: "Supply chain", retail_wholesale: "Retail", compliance: "Compliance" };
   const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   function wireAge(iso) {
     if (!iso) return "";
@@ -198,31 +244,62 @@
       list.innerHTML = "<div class='muted' style='padding-top:8px'>Sign in again to read the wire - your session has lapsed.</div>";
       return;
     }
-    const { data, error } = await sb.from("wire_items")
-      .select("source, headline, url, published_at, flagged")
-      .order("published_at", { ascending: false, nullsFirst: false }).limit(30);
+    const { data, error } = await sb.from("clean_feed")
+      .select("source_kind, source_name, title, url, category, published_at, fetched_at")
+      .order("published_at", { ascending: false, nullsFirst: false })
+      .order("fetched_at", { ascending: false }).limit(30);
     if (error) {
-      list.innerHTML = "<div class='muted' style='padding-top:8px'>The wire could not be read just now - close and reopen Front Row to retry.</div>";
+      list.innerHTML = "<div class='muted' style='padding-top:8px'>The feed could not be read just now - close and reopen Front Row to retry.</div>";
       return;
     }
     if (!data || !data.length) {
-      list.innerHTML = "<div class='muted' style='padding-top:8px'>The wire is quiet - nothing pulled yet.</div>";
+      list.innerHTML = "<div class='muted' style='padding-top:8px'>The feed is quiet - nothing pulled yet.</div>";
       return;
     }
-    list.innerHTML = data.map((w, i) =>
+    const metaLine = (w) => esc(((FEED_SOURCE_LABEL[w.source_kind] || w.source_name) +
+      (w.category && FEED_CAT_LABEL[w.category] ? " - " + FEED_CAT_LABEL[w.category] : "") +
+      " - " + wireAge(w.published_at || w.fetched_at)).toUpperCase());
+    const lead = data[0];
+    let out = "<div style='margin-top:14px'><span class='fr-chip'>THE LEAD</span>" +
+      "<div class='fr-lead'><a href='" + esc(lead.url) + "' target='_blank' rel='noopener'>" + esc(lead.title) + "</a></div>" +
+      "<div class='fr-meta'>" + metaLine(lead) + "</div></div>";
+    out += data.slice(1).map((w, i) =>
       "<div class='wirerow'>" +
-        "<div class='hex' style='background:" + WIRE_SHADES[i % 5] + "'></div>" +
-        "<div class='wirehead'><a href='" + esc(w.url) + "' target='_blank' rel='noopener'>" + esc(w.headline) + "</a>" +
-        (w.flagged ? " <span class='watchtag'>WATCH</span>" : "") + "</div>" +
-        "<div class='wiremeta'>" + (w.source === "bof" ? "BoF" : "WWD") + "<br>" + wireAge(w.published_at) + "</div>" +
+        "<div class='hex' style='background:" + WIRE_SHADES[(i + 1) % 5] + "'></div>" +
+        "<div class='wirehead'><a href='" + esc(w.url) + "' target='_blank' rel='noopener'>" + esc(w.title) + "</a></div>" +
+        "<div class='wiremeta'>" + metaLine(w) + "</div>" +
       "</div>").join("");
+    list.innerHTML = out;
   }
-  $("wireToggle").onclick = () => {
-    const card = $("wireCard");
-    const opening = card.style.display === "none";
-    card.style.display = opening ? "block" : "none";
-    if (opening) loadWire();
+  $("dropBtn").onclick = async () => {
+    const msg = $("dropMsg");
+    const url = $("dropUrl").value.trim();
+    if (!url) { msg.textContent = "Paste a document link first."; return; }
+    msg.textContent = "Fetching the document...";
+    const { data, error } = await sb.functions.invoke("ingest-drop", { body: { url, category: $("dropCat").value || undefined } });
+    if (error || !data || data.error) {
+      msg.textContent = (data && data.error) || "The drop failed - nothing was filed.";
+      return;
+    }
+    msg.textContent = data.duplicate ? "Already in the feed: " + data.title : "Filed: " + data.title;
+    $("dropUrl").value = "";
+    loadWire();
   };
+  function showPage(which) {
+    const fr = which === "frontrow";
+    $("pageConcierge").style.display = fr ? "none" : "block";
+    $("pageFrontRow").style.display = fr ? "block" : "none";
+    $("tabConcierge").classList.toggle("active", !fr);
+    $("tabFrontRow").classList.toggle("active", fr);
+    if (fr) {
+      const now = new Date();
+      $("frDate").innerHTML = now.toLocaleDateString("en-US", { weekday: "long" }) + "<br>" +
+        now.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
+      loadWire();
+    }
+  }
+  $("tabConcierge").onclick = () => showPage("concierge");
+  $("tabFrontRow").onclick = () => showPage("frontrow");
 
   const chatHistory = [];
   let greeted = false;
