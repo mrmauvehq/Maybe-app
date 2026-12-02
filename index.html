@@ -58,6 +58,12 @@
   .micbtn { width:40px; height:40px; flex:none; padding:0; border-radius:50%; background:transparent;
     color:var(--plum); border:none; align-self:flex-end; display:flex; align-items:center; justify-content:center; }
   .micbtn.rec { background:var(--plum); color:#fff; }
+  .wirerow { display:flex; gap:10px; padding:10px 0; border-top:1px solid var(--line); align-items:flex-start; }
+  .hex { flex:none; width:11px; height:12px; margin-top:3px; clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%); }
+  .wirehead { flex:1; font-size:14.5px; line-height:1.35; }
+  .wirehead a { color:var(--ink); text-decoration:none; }
+  .wiremeta { flex:none; font-size:10px; color:#7a6a70; text-align:right; letter-spacing:.5px; }
+  .watchtag { font-size:9px; letter-spacing:1px; color:var(--plum); border:1px solid var(--plum); border-radius:3px; padding:1px 4px; vertical-align:2px; font-weight:700; }
   .micbtn svg { width:19px; height:19px; }
   .chip { display:none; align-items:center; gap:8px; background:#f3e3ea; color:var(--plum);
     border-radius:999px; padding:5px 12px; font-size:13px; font-weight:600; margin-bottom:8px; width:fit-content; }
@@ -94,7 +100,10 @@
         <h1>MAUVE</h1>
         <div class="sub" id="whoLine">The Concierge</div>
       </div>
-      <button class="ghost" id="signOut">Sign out</button>
+      <div>
+        <button class="ghost" id="wireToggle">Front Row</button>
+        <button class="ghost" id="signOut">Sign out</button>
+      </div>
     </div>
 
     <div class="card">
@@ -110,6 +119,12 @@
         <button class="sendbtn" id="chatSend" title="Send" aria-label="Send">↑</button>
       </div>
       <input type="file" id="filePick" accept="image/*,video/*,.pdf,application/pdf" style="display:none">
+    </div>
+
+    <div class="card" id="wireCard" style="display:none">
+      <h2>Front Row</h2>
+      <div class="muted">The wire - headlines from the trade, pulled five times a day. Headlines only; the Concierge has not read these pieces.</div>
+      <div id="wireList"></div>
     </div>
 
     <div class="muted" style="text-align:center">Mauve - the Concierge is the door.</div>
@@ -157,6 +172,45 @@
     showDesk();
   };
   $("signOut").onclick = async () => { await sb.auth.signOut(); location.reload(); };
+
+  // Front Row wire (Dec 1, 2026): headlines from wire_items, newest
+  // first, hexagon in the next mauve shade beside each headline -
+  // the same look as the directory lists. WATCH marks a flagged
+  // headline. Headlines link out to the piece itself.
+  const WIRE_SHADES = ["#915F6D", "#857D8C", "#B784A7", "#D473D4", "#E0B0FF"];
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  function wireAge(iso) {
+    if (!iso) return "";
+    const mins = Math.max(1, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
+    if (mins < 60) return mins + "m ago";
+    const hrs = Math.round(mins / 60);
+    if (hrs < 48) return hrs + "h ago";
+    return Math.round(hrs / 24) + "d ago";
+  }
+  async function loadWire() {
+    const list = $("wireList");
+    list.innerHTML = "<div class='muted' style='padding-top:8px'>Reading the wire...</div>";
+    const { data, error } = await sb.from("wire_items")
+      .select("source, headline, url, published_at, flagged")
+      .order("published_at", { ascending: false, nullsFirst: false }).limit(30);
+    if (error || !data || !data.length) {
+      list.innerHTML = "<div class='muted' style='padding-top:8px'>The wire is quiet - nothing pulled yet.</div>";
+      return;
+    }
+    list.innerHTML = data.map((w, i) =>
+      "<div class='wirerow'>" +
+        "<div class='hex' style='background:" + WIRE_SHADES[i % 5] + "'></div>" +
+        "<div class='wirehead'><a href='" + esc(w.url) + "' target='_blank' rel='noopener'>" + esc(w.headline) + "</a>" +
+        (w.flagged ? " <span class='watchtag'>WATCH</span>" : "") + "</div>" +
+        "<div class='wiremeta'>" + (w.source === "bof" ? "BoF" : "WWD") + "<br>" + wireAge(w.published_at) + "</div>" +
+      "</div>").join("");
+  }
+  $("wireToggle").onclick = () => {
+    const card = $("wireCard");
+    const opening = card.style.display === "none";
+    card.style.display = opening ? "block" : "none";
+    if (opening) loadWire();
+  };
 
   const chatHistory = [];
   let greeted = false;
