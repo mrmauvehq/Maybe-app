@@ -258,7 +258,7 @@
     }
     const metaLine = (w) => esc(((FEED_SOURCE_LABEL[w.source_kind] || w.source_name) +
       (w.category && FEED_CAT_LABEL[w.category] ? " - " + FEED_CAT_LABEL[w.category] : "") +
-      " - " + wireAge(w.published_at || w.fetched_at)).toUpperCase());
+      " - " + (w.published_at ? wireAge(w.published_at) : "UNDATED")).toUpperCase());
     const lead = data[0];
     let out = "<div style='margin-top:14px'><span class='fr-chip'>THE LEAD</span>" +
       "<div class='fr-lead'><a href='" + esc(lead.url) + "' target='_blank' rel='noopener'>" + esc(lead.title) + "</a></div>" +
