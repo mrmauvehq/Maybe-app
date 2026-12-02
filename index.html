@@ -59,6 +59,7 @@
     color:var(--plum); border:none; align-self:flex-end; display:flex; align-items:center; justify-content:center; }
   .micbtn.rec { background:var(--plum); color:#fff; }
   .wirerow { display:flex; gap:10px; padding:10px 0; border-top:1px solid var(--line); align-items:flex-start; }
+  .wirehead { flex:1; font-size:14.5px; line-height:1.35; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
   .hex { flex:none; width:11px; height:12px; margin-top:3px; clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%); }
   .tabbar { display:flex; gap:6px; margin:2px 0 14px; }
   .tabbtn { flex:1; background:#fff; color:#7a6a70; border:1px solid var(--line); border-radius:9px; padding:9px 0; font-size:12.5px; font-weight:600; letter-spacing:1.6px; width:auto; }
@@ -74,7 +75,6 @@
   .fr-meta { font-size:10px; letter-spacing:1.1px; color:#7a6a70; margin-top:6px; text-transform:uppercase; }
   .fr-foot { text-align:center; font-size:9px; letter-spacing:2.4px; color:#7a6a70; margin-top:12px; text-transform:uppercase; }
   .dropbox { border:1.5px dashed #B784A7; border-radius:10px; padding:10px 12px; margin-top:12px; }
-  .wirehead { flex:1; font-size:14.5px; line-height:1.35; }
   .wirehead a { color:var(--ink); text-decoration:none; }
   .wiremeta { flex:none; font-size:10px; color:#7a6a70; text-align:right; letter-spacing:.5px; }
   .watchtag { font-size:9px; letter-spacing:1px; color:var(--plum); border:1px solid var(--plum); border-radius:3px; padding:1px 4px; vertical-align:2px; font-weight:700; }
@@ -266,8 +266,8 @@
     out += data.slice(1).map((w, i) =>
       "<div class='wirerow'>" +
         "<div class='hex' style='background:" + WIRE_SHADES[(i + 1) % 5] + "'></div>" +
-        "<div class='wirehead'><a href='" + esc(w.url) + "' target='_blank' rel='noopener'>" + esc(w.title) + "</a></div>" +
-        "<div class='wiremeta'>" + metaLine(w) + "</div>" +
+        "<div style='flex:1; min-width:0'><div class='wirehead'><a href='" + esc(w.url) + "' target='_blank' rel='noopener'>" + esc(w.title) + "</a></div>" +
+        "<div class='fr-meta'>" + metaLine(w) + "</div></div>" +
       "</div>").join("");
     list.innerHTML = out;
   }
