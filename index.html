@@ -1057,9 +1057,30 @@ async function buildReportPdf(PDFLib, rawText, subtitle) {
       const url = await makePdfUrl(leadSheetDoc(rows));
       const csvUrl = URL.createObjectURL(new Blob([leadSheetCsv(rows)], { type: "text/csv" }));
       const wrap = document.createElement("div");
-      wrap.innerHTML = 'Lead sheet ready (' + rows.length + ' doors): <a href="' + url + '" target="_blank" rel="noopener">Open the Lead Sheet (PDF)</a> &middot; <a href="' + csvUrl + '" download="mauve-lead-sheet-' + slug + '.csv">Download CSV</a>';
+      // Save/share is the primary action (Jay, Dec 2, 2026): the opened
+      // PDF view on mobile offers no way to keep the file, so the sheet
+      // is handed to the share sheet (Save to Files, AirDrop, Mail)
+      // first, and opening it becomes the smaller preview link.
+      wrap.innerHTML = 'Lead sheet ready (' + rows.length + ' doors). ';
+      const shareBtn = document.createElement("button");
+      shareBtn.className = "pdfbtn"; shareBtn.textContent = "Save / Share Lead Sheet (PDF)";
+      shareBtn.onclick = async () => {
+        try {
+          if (lastPdf) {
+            const file = new File([lastPdf.blob], lastPdf.fname, { type: "application/pdf" });
+            if (navigator.canShare && navigator.canShare({ files: [file] })) {
+              await navigator.share({ files: [file], title: lastPdf.fname });
+              return;
+            }
+          }
+        } catch (e) { if (e && e.name === "AbortError") return; }
+        window.open(url, "_blank");
+      };
+      wrap.appendChild(shareBtn);
+      const prev = document.createElement("div");
+      prev.innerHTML = '<a href="' + url + '" target="_blank" rel="noopener">Preview the Lead Sheet (PDF)</a> &middot; <a href="' + csvUrl + '" download="mauve-lead-sheet-' + slug + '.csv">Download CSV</a>';
+      wrap.appendChild(prev);
       btn.replaceWith(wrap);
-      addShareBtn(wrap, url);
     } catch (e) {
       btn.disabled = false; btn.textContent = old;
       const note = document.createElement("div");
