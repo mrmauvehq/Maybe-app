@@ -190,10 +190,22 @@
   async function loadWire() {
     const list = $("wireList");
     list.innerHTML = "<div class='muted' style='padding-top:8px'>Reading the wire...</div>";
+    // Dec 2, 2026 fix: an expired session reads as anonymous, the table
+    // returns zero rows, and the panel cried "quiet" over a full wire.
+    // Check the session first and never call a failed read "quiet".
+    const { data: sess } = await sb.auth.getSession();
+    if (!sess || !sess.session) {
+      list.innerHTML = "<div class='muted' style='padding-top:8px'>Sign in again to read the wire - your session has lapsed.</div>";
+      return;
+    }
     const { data, error } = await sb.from("wire_items")
       .select("source, headline, url, published_at, flagged")
       .order("published_at", { ascending: false, nullsFirst: false }).limit(30);
-    if (error || !data || !data.length) {
+    if (error) {
+      list.innerHTML = "<div class='muted' style='padding-top:8px'>The wire could not be read just now - close and reopen Front Row to retry.</div>";
+      return;
+    }
+    if (!data || !data.length) {
       list.innerHTML = "<div class='muted' style='padding-top:8px'>The wire is quiet - nothing pulled yet.</div>";
       return;
     }
