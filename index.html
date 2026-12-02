@@ -485,19 +485,38 @@
       $("chatLog").scrollTop = $("chatLog").scrollHeight;
       return;
     }
-    let html = mdHtml(boldLead(text));
-    const m = text.match(/https:\/\/drive\.google\.com\/file\/d\/[A-Za-z0-9_-]+[^\s<]*/);
+    // Directory answers carry a hidden [[lead-sheet: <lane-slug>]] marker
+    // (Concierge v100): strip it from the text and give the answer ONE
+    // stateful export control that builds the real lead sheet from the
+    // directory rows. The generic Save-as-PDF button is gone (Jay, Dec 2,
+    // 2026): a PDF of a conversational reply was a trap - it exported the
+    // chat bubble, not the list the answer offered.
+    let displayText = text;
+    let leadSlug = null;
+    const lm = text.match(/\[\[lead-sheet:\s*([a-z0-9-]+)\s*\]\]/i);
+    if (lm) { leadSlug = lm[1]; displayText = text.replace(lm[0], "").trim(); }
+    let html = mdHtml(boldLead(displayText));
+    const m = displayText.match(/https:\/\/drive\.google\.com\/file\/d\/[A-Za-z0-9_-]+[^\s<]*/);
     if (m) {
       html += '<a class="vidbtn" href="' + m[0] + '" target="_blank" rel="noopener">\u25B6 Watch the video</a>';
     }
     el.innerHTML = html;
-    if (text.length > 280) {
+    if (leadSlug) {
       const b = document.createElement("button");
-      b.className = "pdfbtn"; b.textContent = "Save as PDF";
-      b.title = "Save this answer as a PDF";
-      b.onclick = () => exportPdf(text, b);
+      b.className = "pdfbtn"; b.textContent = "Export Full Lead Sheet (PDF / CSV)";
+      b.title = "Builds the full lead sheet from the directory itself - every active door in this lane, with contacts and checked dates";
+      b.onclick = () => exportLeadSheet(leadSlug, b, el);
       el.appendChild(document.createElement("br"));
       el.appendChild(b);
+      // Count-labeled (Dec 2, 2026): the button names the live door count
+      // for its lane once the count query returns; the generic label
+      // stands if the count cannot be read.
+      (async () => {
+        try {
+          const { count } = await sb.from("concierge_door_leads").select("name", { count: "exact", head: true }).eq("lane_slug", leadSlug);
+          if (typeof count === "number" && count > 0) b.textContent = "Export Full Lead Sheet - " + count + " doors (PDF / CSV)";
+        } catch (e) { /* label is best-effort */ }
+      })();
     }
     $("chatLog").scrollTop = $("chatLog").scrollHeight;
   }
@@ -983,6 +1002,71 @@ async function buildReportPdf(PDFLib, rawText, subtitle) {
       addMsg("bot", "The PDF did not render this time - try again in a moment.");
     }
     btn.disabled = false; btn.textContent = oldLabel;
+  }
+
+  // Lead Sheet export (Dec 2, 2026): the sheet is generated from the
+  // concierge_door_leads rows themselves - never from chat text - so it
+  // always carries every active door in the lane with its contacts,
+  // checked date and any counterparty warning.
+  function leadSheetDoc(rows) {
+    const r0 = rows[0];
+    const lines = [];
+    lines.push("# " + (r0.lane_name || "Stockist") + " - Lead Sheet");
+    lines.push("[[cards]]");
+    lines.push("Verdict: " + rows.length + " active doors in this lane, ranked by anchor-brand overlap (of " + r0.lane_anchor_total + " anchors). Leads from public sources - not recommendations.");
+    rows.forEach((r) => {
+      lines.push("### " + r.name + (r.city ? " - " + r.city : "") + (r.country ? ", " + r.country : ""));
+      lines.push("- Lane depth: " + r.anchor_overlap_count + " of " + r.lane_anchor_total + " (" + Math.round((r.overlap_pct || 0) * 100) + "%)");
+      if (r.anchors_observed && r.anchors_observed.length) lines.push("- Stocks: " + r.anchors_observed.join(", "));
+      lines.push("- Type: " + String(r.channel || "").replace(/_/g, " ") + (r.scale ? " / " + String(r.scale).replace(/_/g, " ") : ""));
+      if (r.address) lines.push("- Address: " + r.address);
+      lines.push("- Phone: " + (r.phone || "not published"));
+      lines.push("- Website: " + (r.website || "not published"));
+      lines.push("- Email: " + (r.email || "not published"));
+      if (r.social) lines.push("- Social: " + r.social);
+      if (r.commercial_model) lines.push("- Commercial model: " + String(r.commercial_model).replace(/_/g, " "));
+      lines.push("- Checked: " + (r.last_verified_at || "not recorded"));
+      if (r.counterparty_warning) lines.push("- Counterparty warning: " + r.counterparty_warning);
+    });
+    lines.push("---");
+    lines.push("These are leads from public sources, checked on the dates shown - not recommendations. Fit is judged against your own price points.");
+    return lines.join("\n");
+  }
+  function leadSheetCsv(rows) {
+    const esc = (v) => '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"';
+    const head = ["Name", "City", "Country", "Channel", "Scale", "Lane", "Overlap", "Of", "Overlap %", "Stocks", "Address", "Phone", "Website", "Email", "Social", "Commercial model", "Checked", "Counterparty warning"];
+    const out = [head.join(",")];
+    rows.forEach((r) => {
+      out.push([r.name, r.city, r.country, r.channel, r.scale, r.lane_name, r.anchor_overlap_count, r.lane_anchor_total,
+        Math.round((r.overlap_pct || 0) * 100) + "%", (r.anchors_observed || []).join("; "), r.address,
+        r.phone || "not published", r.website || "not published", r.email || "not published", r.social,
+        r.commercial_model, r.last_verified_at, r.counterparty_warning || ""].map(esc).join(","));
+    });
+    return out.join("\n");
+  }
+  async function exportLeadSheet(slug, btn, hostEl) {
+    if (!window.PDFLib) { btn.textContent = "PDF maker unavailable - try again shortly"; return; }
+    const old = btn.textContent;
+    btn.disabled = true; btn.textContent = "Building lead sheet...";
+    try {
+      const { data: rows, error } = await sb.from("concierge_door_leads")
+        .select("name, city, country, channel, scale, lane_name, anchor_overlap_count, lane_anchor_total, overlap_pct, anchors_observed, address, phone, website, email, social, commercial_model, last_verified_at, counterparty_warning")
+        .eq("lane_slug", slug)
+        .order("anchor_overlap_count", { ascending: false });
+      if (error || !rows || !rows.length) throw new Error("no rows");
+      const url = await makePdfUrl(leadSheetDoc(rows));
+      const csvUrl = URL.createObjectURL(new Blob([leadSheetCsv(rows)], { type: "text/csv" }));
+      const wrap = document.createElement("div");
+      wrap.innerHTML = 'Lead sheet ready (' + rows.length + ' doors): <a href="' + url + '" target="_blank" rel="noopener">Open the Lead Sheet (PDF)</a> &middot; <a href="' + csvUrl + '" download="mauve-lead-sheet-' + slug + '.csv">Download CSV</a>';
+      btn.replaceWith(wrap);
+      addShareBtn(wrap, url);
+    } catch (e) {
+      btn.disabled = false; btn.textContent = old;
+      const note = document.createElement("div");
+      note.textContent = "The lead sheet did not build this time - try again in a moment.";
+      hostEl.appendChild(note);
+    }
+    $("chatLog").scrollTop = $("chatLog").scrollHeight;
   }
 
   async function sendChat() {
