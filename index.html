@@ -1434,11 +1434,14 @@ async function buildReportPdf(PDFLib, rawText, subtitle) {
       const url = await makePdfUrl(laneOnly ? leadSheetDoc(rows) : leadSheetDocFiltered(rows, spec));
       const csvUrl = URL.createObjectURL(new Blob([leadSheetCsv(rows)], { type: "text/csv" }));
       const wrap = document.createElement("div");
-      // Save/share is the primary action (Jay, Dec 2, 2026): the opened
-      // PDF view on mobile offers no way to keep the file, so the sheet
-      // is handed to the share sheet (Save to Files, AirDrop, Mail)
-      // first, and opening it becomes the smaller preview link.
-      wrap.innerHTML = 'Lead sheet ready (' + new Set(rows.map((r) => r.door_id)).size + ' doors). ';
+      // One control, one job (Jay, Dec 3, 2026): the export tap builds
+      // the sheet and the button hands the PDF to the share sheet
+      // (Save to Files, AirDrop, Mail - the share sheet previews it
+      // too), falling back to opening the PDF where file sharing is
+      // unavailable. The CSV rides as one small link beside it. The
+      // earlier stack - a "ready" line, a second button and preview /
+      // download links under the first button - did one job three
+      // ways and read as clutter.
       const shareBtn = document.createElement("button");
       shareBtn.className = "pdfbtn"; shareBtn.textContent = "Save / Share Lead Sheet (PDF)";
       shareBtn.onclick = async () => {
@@ -1454,9 +1457,10 @@ async function buildReportPdf(PDFLib, rawText, subtitle) {
         window.open(url, "_blank");
       };
       wrap.appendChild(shareBtn);
-      const prev = document.createElement("div");
-      prev.innerHTML = '<a href="' + url + '" target="_blank" rel="noopener">Preview the Lead Sheet (PDF)</a> &middot; <a href="' + csvUrl + '" download="mauve-lead-sheet-' + slug + '.csv">Download CSV</a>';
-      wrap.appendChild(prev);
+      const csv = document.createElement("span");
+      csv.style.marginLeft = "10px";
+      csv.innerHTML = '<a href="' + csvUrl + '" download="mauve-lead-sheet-' + slug + '.csv">CSV</a>';
+      wrap.appendChild(csv);
       btn.replaceWith(wrap);
     } catch (e) {
       btn.disabled = false; btn.textContent = old;
