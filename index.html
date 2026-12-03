@@ -753,6 +753,15 @@
           const n = new Set(rows.map((r) => r.door_id)).size;
           if (n > 0) b.textContent = "Export Full Lead Sheet - " + n + " doors (PDF / CSV)";
         } catch (e) { /* label is best-effort */ }
+        if (!(await sheetTierOk())) {
+          b.disabled = true;
+          b.onclick = null;
+          b.title = "Lead sheets come with the higher tiers";
+          const note = document.createElement("div");
+          note.style.cssText = "font-size:12px;opacity:.65;margin-top:4px";
+          note.textContent = "Lead sheets come with the higher tiers.";
+          b.after(note);
+        }
       })();
     }
     el._ansText = displayText;
@@ -1422,7 +1431,35 @@ async function buildReportPdf(PDFLib, rawText, subtitle) {
     });
     return out.join("\n");
   }
+  // Lead sheets are a higher-tier feature (Jay, Dec 3, 2026): the
+  // export control renders for every brand but stays non-clickable
+  // below the studio tier. The tier rides on the brand's brands row.
+  // A failed tier read leaves the control live: the gate is a
+  // product control, not a security boundary - server-side
+  // enforcement belongs with the tier system at commercialization.
+  let planTierPromise = null;
+  function planTier() {
+    if (!planTierPromise) {
+      planTierPromise = (async () => {
+        try {
+          const { data: mem } = await sb.from("brand_members").select("brand_id").limit(1);
+          if (mem && mem.length) {
+            const { data: br } = await sb.from("brands").select("plan_tier").eq("brand_id", mem[0].brand_id).limit(1);
+            if (br && br.length && br[0].plan_tier) return br[0].plan_tier;
+          }
+        } catch (e) { /* fall through to the default */ }
+        return "house";
+      })();
+    }
+    return planTierPromise;
+  }
+  async function sheetTierOk() {
+    const t = await planTier();
+    return t === "studio" || t === "house";
+  }
+
   async function exportLeadSheet(spec, btn, hostEl) {
+    if (!(await sheetTierOk())) return;
     if (!window.PDFLib) { btn.textContent = "PDF maker unavailable - try again shortly"; return; }
     const old = btn.textContent;
     btn.disabled = true; btn.textContent = "Building lead sheet...";
