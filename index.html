@@ -404,10 +404,20 @@
           savePending(loadPending().filter((x) => x.id !== p.id));
           continue;
         }
-        // Already answered in this thread (arrived directly, or an older
-        // copy of the same question): clear the entry, never stack a copy.
-        const answered = chatHistory.some((h, i) => h.role === "user" && h.text === p.q
-          && chatHistory[i + 1] && chatHistory[i + 1].role === "model");
+        // Already answered in this thread (arrived directly): clear the
+        // entry, never stack a copy. The scan starts at p.base - the
+        // thread length when THIS entry was sent - because the same
+        // question may have been asked and answered earlier in the
+        // thread (Dec 3, 2026: re-asking the Japan narrowing matched
+        // the earlier identical pair here, the entry was settled and
+        // removed at the first poll tick, and the finished answer was
+        // orphaned in the mailbox while the bubble sat on Thinking).
+        let answered = false;
+        for (let i = p.base || 0; i < chatHistory.length; i++) {
+          const h = chatHistory[i];
+          if (h.role === "user" && h.text === p.q
+            && chatHistory[i + 1] && chatHistory[i + 1].role === "model") { answered = true; break; }
+        }
         if (answered) {
           settledPending.add(p.id);
           pendingWaiters.delete(p.id);
@@ -418,13 +428,24 @@
         const { data } = await sb.from("concierge_mailbox")
           .select("status, reply").eq("request_id", p.id).limit(1);
         const row = data && data[0];
+        if (settledPending.has(p.id)) continue;
         if (row && row.status === "failed") { failPending(p); continue; }
         if (row && (row.status === "done" || row.status === "error") && row.reply) {
-          // A live invoke gets first chance to deliver its own answer;
-          // the poller takes over only once that run is stale.
-          if (inFlight.has(p.id) && Date.now() - (p.ts || 0) <= PENDING_STALE_MS) continue;
+          // Deliver at the first sight of the finished row. The old
+          // code deferred to the live invoke for up to 90 seconds, so
+          // an answer finished in 24 seconds sat undelivered behind a
+          // hung invoke; the invoke's own late return is already
+          // ignored once a run is settled, so delivering here cannot
+          // stack a second copy.
           const waiter = pendingWaiters.get(p.id);
-          const el = waiter && waiter.el && waiter.el.isConnected ? waiter.el : addMsg("bot", "");
+          let el = waiter && waiter.el && waiter.el.isConnected ? waiter.el : null;
+          if (!el) {
+            // Fresh page (a refresh or a return): the question bubble
+            // was never saved to the thread, so render it ahead of the
+            // recovered answer instead of floating the answer alone.
+            addMsg("me", p.q);
+            el = addMsg("bot", "");
+          }
           renderBot(el, row.reply, {});
           chatHistory.push({ role: "user", text: p.q }, { role: "model", text: row.reply });
           settledPending.add(p.id);
@@ -1503,8 +1524,10 @@ async function buildReportPdf(PDFLib, rawText, subtitle) {
     if (att && !intakeBody) body.attachment = { mime_type: att.mime, data: att.data, name: att.name };
     inFlight.add(requestId);
     // A re-ask supersedes any still-waiting copy of the same question.
+    // base = the thread length at send time: checkMailbox only counts
+    // an answer that landed after this point as this entry's answer.
     const pend0 = loadPending().filter((x) => x.q !== shown);
-    pend0.push({ id: requestId, q: shown, ts: Date.now() }); savePending(pend0);
+    pend0.push({ id: requestId, q: shown, ts: Date.now(), base: hist.length }); savePending(pend0);
     let data = null, error = null;
     if (!uploadFailed) { const r = await sb.functions.invoke("concierge", { body }); data = r.data; error = r.error; }
     let reply = null, delivered = false;
