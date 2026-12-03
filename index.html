@@ -50,11 +50,20 @@
   .pdfbtn { margin-top:9px; padding:5px 13px; font-size:12.5px; font-weight:600; border-radius:999px;
     background:#fff; color:var(--plum); border:1px solid var(--line); width:auto; }
   .pdfbtn:disabled { opacity:.55; }
+  .copybtn { margin-top:9px; padding:3px 11px; font-size:11.5px; font-weight:600; border-radius:999px;
+    background:none; color:var(--plum); border:1px solid var(--line); width:auto; opacity:.8; }
+  .msg.bot.pressing { -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; background:#f3e3ea; }
+  .ansmenu { position:fixed; z-index:999; min-width:180px; background:#fff; border:1px solid var(--line);
+    border-radius:14px; box-shadow:0 8px 28px rgba(109,46,70,.18); padding:6px 0; }
+  .ansmenu button { display:block; width:100%; background:none; border:none; color:var(--ink);
+    font-size:15px; font-weight:500; text-align:left; padding:10px 16px; border-radius:0; cursor:pointer; }
+  .ansmenu button:active { background:var(--soft); }
   .vidbtn { display:block; text-align:center; background:var(--plum); color:#fff !important;
     padding:14px; border-radius:10px; margin-top:10px; font-weight:600; text-decoration:none; }
   .attachbtn { width:40px; height:40px; flex:none; padding:0; border-radius:50%; background:transparent;
     color:var(--plum); border:none; font-size:24px; line-height:1; align-self:flex-end; }
   .sendbtn { width:40px; height:40px; flex:none; padding:0; border-radius:50%; font-size:19px; align-self:flex-end; }
+  .sendbtn:disabled { opacity:.55; cursor:default; }
   .micbtn { width:40px; height:40px; flex:none; padding:0; border-radius:50%; background:transparent;
     color:var(--plum); border:none; align-self:flex-end; display:flex; align-items:center; justify-content:center; }
   .micbtn.rec { background:var(--plum); color:#fff; }
@@ -326,6 +335,11 @@
   // Thread + mailbox: the conversation survives leaving the page, and a
   // finished answer waits in the vault (concierge_mailbox) for the return.
   const THREAD_KEY = "mauve_thread_v1", PENDING_KEY = "mauve_pending_v1";
+  const PENDING_STALE_MS = 90 * 1000;
+  const pendingWaiters = new Map();
+  const settledPending = new Set();
+  let pendingPollTimer = null;
+  let activeSendId = null;
   function saveThread() {
     try { localStorage.setItem(THREAD_KEY, JSON.stringify(chatHistory.slice(-40))); } catch (e) {}
   }
@@ -334,39 +348,101 @@
   }
   function savePending(p) {
     try { localStorage.setItem(PENDING_KEY, JSON.stringify(p)); } catch (e) {}
+    syncPendingPoller();
+  }
+  function setSendLock(id) {
+    activeSendId = id || null;
+    const btn = $("chatSend");
+    if (btn) {
+      btn.disabled = !!activeSendId;
+      btn.setAttribute("aria-disabled", activeSendId ? "true" : "false");
+    }
+  }
+  function releaseSendLock(id) {
+    if (!id || activeSendId === id) setSendLock(null);
+  }
+  function syncPendingPoller() {
+    const hasPending = loadPending().length > 0;
+    if (hasPending && !pendingPollTimer) {
+      pendingPollTimer = setInterval(pollPending, 10000);
+    } else if (!hasPending && pendingPollTimer) {
+      clearInterval(pendingPollTimer);
+      pendingPollTimer = null;
+    }
+  }
+  function registerPendingWaiter(id, q, el) {
+    pendingWaiters.set(id, { q, el });
+  }
+  function failPending(p) {
+    if (!p || settledPending.has(p.id)) return;
+    settledPending.add(p.id);
+    savePending(loadPending().filter((x) => x.id !== p.id));
+    const waiter = pendingWaiters.get(p.id);
+    pendingWaiters.delete(p.id);
+    let el = waiter && waiter.el && waiter.el.isConnected ? waiter.el : null;
+    if (!el) el = addMsg("bot", "");
+    renderBot(el, "That one didn't come through.", { noCopy: true });
+    el.appendChild(document.createElement("br"));
+    const retry = document.createElement("button");
+    retry.className = "pdfbtn";
+    retry.textContent = "Retry";
+    retry.onclick = () => { if (activeSendId) return; retry.disabled = true; sendChat(p.q); };
+    el.appendChild(retry);
+    releaseSendLock(p.id);
+    syncPendingPoller();
   }
   let mailboxBusy = false;
   const inFlight = new Set();
   async function checkMailbox() {
-    let pend = loadPending();
-    const fresh = pend.filter((p) => Date.now() - (p.ts || 0) < 15 * 60 * 1000);
-    if (fresh.length !== pend.length) { savePending(fresh); pend = fresh; }
-    if (!pend.length || mailboxBusy) return;
+    const pend = loadPending();
+    if (!pend.length) { syncPendingPoller(); return; }
+    if (mailboxBusy) return;
     mailboxBusy = true;
     try {
       for (const p of pend.slice()) {
-        if (inFlight.has(p.id)) continue;
+        if (settledPending.has(p.id)) {
+          savePending(loadPending().filter((x) => x.id !== p.id));
+          continue;
+        }
         // Already answered in this thread (arrived directly, or an older
         // copy of the same question): clear the entry, never stack a copy.
         const answered = chatHistory.some((h, i) => h.role === "user" && h.text === p.q
           && chatHistory[i + 1] && chatHistory[i + 1].role === "model");
         if (answered) {
+          settledPending.add(p.id);
+          pendingWaiters.delete(p.id);
           savePending(loadPending().filter((x) => x.id !== p.id));
+          releaseSendLock(p.id);
           continue;
         }
         const { data } = await sb.from("concierge_mailbox")
           .select("status, reply").eq("request_id", p.id).limit(1);
         const row = data && data[0];
+        if (row && row.status === "failed") { failPending(p); continue; }
         if (row && (row.status === "done" || row.status === "error") && row.reply) {
-          const el = addMsg("bot", "");
+          // A live invoke gets first chance to deliver its own answer;
+          // the poller takes over only once that run is stale.
+          if (inFlight.has(p.id) && Date.now() - (p.ts || 0) <= PENDING_STALE_MS) continue;
+          const waiter = pendingWaiters.get(p.id);
+          const el = waiter && waiter.el && waiter.el.isConnected ? waiter.el : addMsg("bot", "");
           renderBot(el, row.reply, {});
           chatHistory.push({ role: "user", text: p.q }, { role: "model", text: row.reply });
+          settledPending.add(p.id);
+          pendingWaiters.delete(p.id);
           savePending(loadPending().filter((x) => x.id !== p.id));
+          releaseSendLock(p.id);
+          continue;
         }
+        if (Date.now() - (p.ts || 0) > PENDING_STALE_MS) failPending(p);
       }
       saveThread();
-    } catch (e) { /* the next return tries again */ }
+    } catch (e) { /* the next poll or return tries again */ }
     mailboxBusy = false;
+    syncPendingPoller();
+  }
+  async function pollPending() {
+    await checkMailbox();
+    syncPendingPoller();
   }
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") checkMailbox();
@@ -458,6 +534,139 @@
     if (lead.length > 340) lead = lead.slice(0, 340).replace(/\s+\S*$/, "") + "...";
     return lead;
   }
+  // One-tap copy for answer bubbles (Jay, Dec 3, 2026): tapping through a
+  // long answer to select it all by hand was the friction - the button
+  // copies the answer's plain text, the same text chat history holds.
+  function copyAnswerText(t, btn) {
+    const done = () => {
+      if (!btn) return;
+      const old = btn.textContent;
+      btn.textContent = "Copied";
+      setTimeout(() => { btn.textContent = old; }, 1500);
+    };
+    const fallback = () => {
+      const ta = document.createElement("textarea");
+      ta.value = t;
+      ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); } catch (e) {}
+      document.body.removeChild(ta);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(t).then(done, () => { fallback(); done(); });
+    } else { fallback(); done(); }
+  }
+  // Long-press answer menu (Jay, Dec 3, 2026): the same interaction as
+  // his chat app - hold an answer and get Reply / Copy / Select / Share
+  // for that one answer, instead of dragging through it by hand. The
+  // bubble carries its own state (_ansText / _ansNodes / _ansActions),
+  // refreshed on every renderBot pass, so mailbox-delivered and restored
+  // answers behave exactly like fresh ones.
+  const ANS_HOLD_MS = 450;
+  let ansMenuEl = null, ansMenuTarget = null;
+  function ensureAnsMenu() {
+    if (ansMenuEl) return ansMenuEl;
+    const m = document.createElement("div");
+    m.className = "ansmenu"; m.style.display = "none";
+    const items = [
+      ["Reply", () => { closeAnsMenu(); const inp = $("chatInput"); if (inp) inp.focus(); }],
+      ["Copy", (item) => menuCopy(item)],
+      ["Select", () => { const t = ansMenuTarget; closeAnsMenu(); if (t) selectAnswerText(t); }],
+      ["Share", (item) => menuShare(item)]
+    ];
+    for (const pair of items) {
+      const b = document.createElement("button");
+      b.textContent = pair[0];
+      b._label = pair[0];
+      b.onclick = () => pair[1](b);
+      m.appendChild(b);
+    }
+    document.body.appendChild(m);
+    ansMenuEl = m;
+    return m;
+  }
+  function menuCopy(item) {
+    const t = ansMenuTarget;
+    copyAnswerText(t ? t._ansText : "", null);
+    if (item) {
+      item.textContent = "Copied";
+      setTimeout(() => { if (ansMenuTarget === t) closeAnsMenu(); }, 700);
+    } else closeAnsMenu();
+  }
+  function menuShare(item) {
+    const text = ansMenuTarget ? ansMenuTarget._ansText : "";
+    if (navigator.share) {
+      closeAnsMenu();
+      navigator.share({ text }).catch(() => {});
+    } else {
+      // No share sheet on this browser - Copy is the fallback.
+      menuCopy(item);
+    }
+  }
+  function selectAnswerText(el) {
+    try {
+      const n = (typeof el._ansNodes === "number")
+        ? Math.min(el._ansNodes, el.childNodes.length) : el.childNodes.length;
+      const range = document.createRange();
+      range.setStart(el, 0);
+      range.setEnd(el, n);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+    } catch (e) {}
+  }
+  function openAnsMenu(el) {
+    if (!el || !el._ansActions) return;
+    const m = ensureAnsMenu();
+    ansMenuTarget = el;
+    for (const b of m.children) b.textContent = b._label;
+    m.style.display = "block";
+    const r = el.getBoundingClientRect();
+    const mw = m.offsetWidth, mh = m.offsetHeight;
+    let left = Math.max(8, Math.min(r.left, window.innerWidth - mw - 8));
+    let top = r.bottom + 6;
+    if (top + mh > window.innerHeight - 8) top = Math.max(8, r.top - mh - 6);
+    m.style.left = left + "px";
+    m.style.top = top + "px";
+  }
+  function closeAnsMenu() {
+    if (ansMenuEl) ansMenuEl.style.display = "none";
+    ansMenuTarget = null;
+  }
+  document.addEventListener("pointerdown", (e) => {
+    if (ansMenuEl && ansMenuEl.style.display !== "none"
+        && !ansMenuEl.contains(e.target) && e.target !== ansMenuTarget) closeAnsMenu();
+  }, true);
+  document.addEventListener("scroll", () => closeAnsMenu(), true);
+  window.addEventListener("resize", () => closeAnsMenu());
+  function bindAnswerPress(el) {
+    if (el._menuBound) return;
+    el._menuBound = true;
+    let timer = null, startX = 0, startY = 0;
+    const cancel = () => { if (timer) { clearTimeout(timer); timer = null; } };
+    el.addEventListener("pointerdown", (e) => {
+      if (!el._ansActions) return;
+      startX = e.clientX; startY = e.clientY;
+      el.classList.add("pressing");
+      cancel();
+      timer = setTimeout(() => { timer = null; openAnsMenu(el); }, ANS_HOLD_MS);
+    });
+    el.addEventListener("pointermove", (e) => {
+      if (timer && (Math.abs(e.clientX - startX) > 10 || Math.abs(e.clientY - startY) > 10)) {
+        cancel();
+        el.classList.remove("pressing");
+      }
+    });
+    const end = () => { cancel(); el.classList.remove("pressing"); };
+    el.addEventListener("pointerup", end);
+    el.addEventListener("pointercancel", end);
+    el.addEventListener("contextmenu", (e) => {
+      if (!el._ansActions) return;
+      e.preventDefault();
+      openAnsMenu(el);
+    });
+  }
   function renderBot(el, text, opts) {
     opts = opts || {};
     if (false) { /* retired Nov 28, 2026: PDF-first swap - answers render inline now, PDF via the Save as PDF button */
@@ -501,6 +710,7 @@
       html += '<a class="vidbtn" href="' + m[0] + '" target="_blank" rel="noopener">\u25B6 Watch the video</a>';
     }
     el.innerHTML = html;
+    el._ansNodes = el.childNodes.length;
     if (leadSlug) {
       const b = document.createElement("button");
       b.className = "pdfbtn"; b.textContent = "Export Full Lead Sheet (PDF / CSV)";
@@ -517,6 +727,17 @@
           if (typeof count === "number" && count > 0) b.textContent = "Export Full Lead Sheet - " + count + " doors (PDF / CSV)";
         } catch (e) { /* label is best-effort */ }
       })();
+    }
+    el._ansText = displayText;
+    el._ansActions = !opts.noCopy;
+    if (!opts.noCopy) {
+      bindAnswerPress(el);
+      const cb = document.createElement("button");
+      cb.className = "copybtn"; cb.textContent = "Copy";
+      cb.title = "Copy the full answer";
+      cb.onclick = () => copyAnswerText(displayText, cb);
+      el.appendChild(document.createElement("br"));
+      el.appendChild(cb);
     }
     $("chatLog").scrollTop = $("chatLog").scrollHeight;
   }
@@ -1090,15 +1311,23 @@ async function buildReportPdf(PDFLib, rawText, subtitle) {
     $("chatLog").scrollTop = $("chatLog").scrollHeight;
   }
 
-  async function sendChat() {
+  async function sendChat(retryText) {
     const inp = $("chatInput");
-    const text = inp.value.trim();
+    const isRetry = typeof retryText === "string";
+    const text = isRetry ? retryText.trim() : inp.value.trim();
+    if (activeSendId) return;
     if (!text && !pendingAtt) return;
+    const requestId = (crypto.randomUUID ? crypto.randomUUID()
+      : String(Date.now()) + "-" + Math.random().toString(16).slice(2));
+    setSendLock(requestId);
     if (listening && recog) { try { recog.abort(); } catch (e) {} listening = false; $("micBtn").classList.remove("rec"); }
-    inp.value = "";
-    inp.dispatchEvent(new Event("input", { bubbles: true }));
-    inp.blur(); inp.focus();
-    const att = pendingAtt; clearAtt();
+    if (!isRetry) {
+      inp.value = "";
+      inp.dispatchEvent(new Event("input", { bubbles: true }));
+      inp.blur(); inp.focus();
+    }
+    const att = isRetry ? null : pendingAtt;
+    if (!isRetry) clearAtt();
     const shown = text || (att ? (att.kind === "video" ? "(sent a video)" : att.kind === "file" ? "(sent a document)" : "(sent a photo)") : "");
     const bubble = addMsg("me", shown);
     if (att && att.kind === "image" && att.previewUrl) {
@@ -1109,8 +1338,7 @@ async function buildReportPdf(PDFLib, rawText, subtitle) {
       nm.className = "attname"; nm.textContent = att.name; bubble.appendChild(nm);
     }
     const wait = addMsg("bot", att ? "Looking..." : "Thinking...");
-    const requestId = (crypto.randomUUID ? crypto.randomUUID()
-      : String(Date.now()) + "-" + Math.random().toString(16).slice(2));
+    registerPendingWaiter(requestId, shown, wait);
     const hist = chatHistory.slice();
     for (const p of loadPending()) {
       if (p.q !== shown) hist.push({ role: "user", text: p.q + " [I asked this a moment ago and the answer is still on its way - there is no reply to it yet.]" });
@@ -1164,6 +1392,11 @@ async function buildReportPdf(PDFLib, rawText, subtitle) {
     else { reply = (data && data.reply) || "Empty answer."; delivered = true; }
     if (data && data.intake_id) pendingIntake = data.intake_id;
     if (intakeBody && intakeBody.action === "intake_approve" && delivered && data && !data.error) pendingIntake = null;
+    if (settledPending.has(requestId)) {
+      inFlight.delete(requestId);
+      syncPendingPoller();
+      return;
+    }
     renderBot(wait, reply);
     if (data && data.doc_url) {
       const a = document.createElement("a");
@@ -1175,10 +1408,14 @@ async function buildReportPdf(PDFLib, rawText, subtitle) {
     }
     if (delivered) {
       chatHistory.push({ role: "user", text: shown }, { role: "model", text: reply });
+      settledPending.add(requestId);
+      pendingWaiters.delete(requestId);
       savePending(loadPending().filter((x) => x.id !== requestId));
       saveThread();
+      releaseSendLock(requestId);
     }
     inFlight.delete(requestId);
+    syncPendingPoller();
   }
   $("chatSend").onclick = sendChat;
 
