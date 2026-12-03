@@ -694,16 +694,21 @@
       $("chatLog").scrollTop = $("chatLog").scrollHeight;
       return;
     }
-    // Directory answers carry a hidden [[lead-sheet: <lane-slug>]] marker
-    // (Concierge v100): strip it from the text and give the answer ONE
-    // stateful export control that builds the real lead sheet from the
-    // directory rows. The generic Save-as-PDF button is gone (Jay, Dec 2,
-    // 2026): a PDF of a conversational reply was a trap - it exported the
-    // chat bubble, not the list the answer offered.
+    // Directory answers carry a hidden [[lead-sheet: ...]] marker:
+    // the legacy lane form [[lead-sheet: <lane-slug>]] (Concierge
+    // v100) or the filter form [[lead-sheet: country=JP;
+    // channel=independent_boutique]] (v109 - the export follows the
+    // answer: the sheet is built from the directory rows behind the
+    // same filters the answer used). Strip it from the text and give
+    // the answer ONE stateful export control that builds the real
+    // lead sheet from the directory rows. The generic Save-as-PDF
+    // button is gone (Jay, Dec 2, 2026): a PDF of a conversational
+    // reply was a trap - it exported the chat bubble, not the list
+    // the answer offered.
     let displayText = text;
-    let leadSlug = null;
-    const lm = text.match(/\[\[lead-sheet:\s*([a-z0-9-]+)\s*\]\]/i);
-    if (lm) { leadSlug = lm[1]; displayText = text.replace(lm[0], "").trim(); }
+    let leadSpec = null;
+    const lm = text.match(/\[\[lead-sheet:\s*([^\]]+?)\s*\]\]/i);
+    if (lm) { leadSpec = parseLeadSpec(lm[1]); if (leadSpec) displayText = text.replace(lm[0], "").trim(); }
     let html = mdHtml(boldLead(displayText));
     const m = displayText.match(/https:\/\/drive\.google\.com\/file\/d\/[A-Za-z0-9_-]+[^\s<]*/);
     if (m) {
@@ -711,20 +716,21 @@
     }
     el.innerHTML = html;
     el._ansNodes = el.childNodes.length;
-    if (leadSlug) {
+    if (leadSpec) {
       const b = document.createElement("button");
       b.className = "pdfbtn"; b.textContent = "Export Full Lead Sheet (PDF / CSV)";
-      b.title = "Builds the full lead sheet from the directory itself - every active door in this lane, with contacts and checked dates";
-      b.onclick = () => exportLeadSheet(leadSlug, b, el);
+      b.title = "Builds the full lead sheet from the directory itself - every active door behind this answer's filters, with contacts and checked dates";
+      b.onclick = () => exportLeadSheet(leadSpec, b, el);
       el.appendChild(document.createElement("br"));
       el.appendChild(b);
-      // Count-labeled (Dec 2, 2026): the button names the live door count
-      // for its lane once the count query returns; the generic label
-      // stands if the count cannot be read.
+      // Count-labeled (Dec 2, 2026): the button names the live door
+      // count behind the answer's filters once the query returns;
+      // the generic label stands if the count cannot be read.
       (async () => {
         try {
-          const { count } = await sb.from("concierge_door_leads").select("name", { count: "exact", head: true }).eq("lane_slug", leadSlug);
-          if (typeof count === "number" && count > 0) b.textContent = "Export Full Lead Sheet - " + count + " doors (PDF / CSV)";
+          const rows = await fetchLeadRows(leadSpec);
+          const n = new Set(rows.map((r) => r.door_id)).size;
+          if (n > 0) b.textContent = "Export Full Lead Sheet - " + n + " doors (PDF / CSV)";
         } catch (e) { /* label is best-effort */ }
       })();
     }
@@ -1229,6 +1235,136 @@ async function buildReportPdf(PDFLib, rawText, subtitle) {
   // concierge_door_leads rows themselves - never from chat text - so it
   // always carries every active door in the lane with its contacts,
   // checked date and any counterparty warning.
+  // Lead Sheet filters (v109): the marker after a directory answer
+  // serializes the filter state the answer used. A bare slug is the
+  // legacy lane form; anything else is key=value pairs separated by
+  // semicolons (lane, city, country, region, channel, scale,
+  // xchannel / xscale for exclusions, brand with brandmode, risk).
+  function parseLeadSpec(raw) {
+    const s = String(raw || "").trim();
+    if (!s) return null;
+    if (/^[a-z0-9-]+$/i.test(s)) return { lane: s.toLowerCase(), legacy: true };
+    const spec = {};
+    s.split(";").forEach((part) => {
+      const i = part.indexOf("=");
+      if (i < 0) return;
+      const k = part.slice(0, i).trim().toLowerCase();
+      const v = part.slice(i + 1).trim();
+      if (k && v) spec[k] = v;
+    });
+    return Object.keys(spec).length ? spec : null;
+  }
+  // The doors table mixes full country names with ISO codes, so both
+  // the marker value and each row's country are canonicalized before
+  // comparing (same table the Concierge function uses).
+  const LEAD_COUNTRY_CANON = { "it": "Italy", "jp": "Japan", "gb": "United Kingdom", "uk": "United Kingdom", "united kingdom (+ liverpool)": "United Kingdom", "au": "Australia", "fr": "France", "hk": "Hong Kong", "kr": "South Korea", "sg": "Singapore", "ae": "United Arab Emirates", "dk": "Denmark", "cn": "China", "se": "Sweden", "be": "Belgium", "pl": "Poland", "pt": "Portugal", "nz": "New Zealand", "lu": "Luxembourg", "de": "Germany", "at": "Austria", "ch": "Switzerland", "es": "Spain", "nl": "Netherlands", "ca": "Canada", "us": "United States", "usa": "United States", "bc (chain)": "Canada", "on (chain)": "Canada" };
+  function canonLeadCountry(raw) {
+    if (!raw) return null;
+    const k = String(raw).trim().toLowerCase();
+    return LEAD_COUNTRY_CANON[k] || String(raw).trim();
+  }
+  // Macro-regions, mirroring the function's region sets: a row
+  // matches when its canonical country is in the set, or its own
+  // region column carries the set's region value.
+  const LEAD_REGIONS = {
+    "Scandinavia": { countries: ["Denmark", "Sweden", "Norway", "Finland"], regions: [] },
+    "DACH (Germany, Austria, Switzerland)": { countries: ["Germany", "Austria", "Switzerland"], regions: [] },
+    "Benelux": { countries: ["Belgium", "Netherlands", "Luxembourg"], regions: [] },
+    "Europe": { countries: ["United Kingdom", "Ireland", "France", "Germany", "Italy", "Spain", "Portugal", "Netherlands", "Belgium", "Luxembourg", "Denmark", "Sweden", "Norway", "Finland", "Austria", "Switzerland", "Greece", "Poland"], regions: ["Europe"] },
+    "the Middle East": { countries: ["United Arab Emirates", "Saudi Arabia", "Qatar", "Kuwait", "Bahrain", "Oman", "Israel"], regions: [] },
+    "Asia": { countries: ["Japan", "China", "South Korea", "Hong Kong", "Singapore", "Thailand", "Vietnam", "Taiwan", "India"], regions: ["Asia-Pacific"] },
+    "North America": { countries: ["United States", "Canada", "Mexico"], regions: ["North America"] },
+    "Latin America": { countries: ["Mexico", "Brazil", "Chile", "Argentina", "Colombia", "Peru"], regions: [] },
+  };
+  const LEAD_COLS = "door_id, name, city, country, region, channel, scale, lane_slug, lane_name, anchor_overlap_count, lane_anchor_total, overlap_pct, anchors_observed, address, phone, website, email, social, commercial_model, last_verified_at, counterparty_warning";
+  // The export is NOT capped at the chat payload cap: it returns
+  // every matching row in the view. A lane-only spec keeps the
+  // original server-side query, so single-lane sheets behave exactly
+  // as they did before v109; any other spec reads the view and
+  // applies the marker's filters here, where the country name/code
+  // split can be handled exactly.
+  async function fetchLeadRows(spec) {
+    if (spec.legacy || (spec.lane && Object.keys(spec).length === 1)) {
+      const { data: rows, error } = await sb.from("concierge_door_leads")
+        .select(LEAD_COLS).eq("lane_slug", spec.lane)
+        .order("anchor_overlap_count", { ascending: false });
+      if (error) throw error;
+      return rows || [];
+    }
+    const { data: rows, error } = await sb.from("concierge_door_leads").select(LEAD_COLS).limit(5000);
+    if (error) throw error;
+    let out = rows || [];
+    if (spec.lane) out = out.filter((r) => r.lane_slug === spec.lane);
+    if (spec.city) out = out.filter((r) => String(r.city || "").trim().toLowerCase() === spec.city.trim().toLowerCase());
+    if (spec.country) { const want = canonLeadCountry(spec.country); out = out.filter((r) => canonLeadCountry(r.country) === want); }
+    if (spec.region && LEAD_REGIONS[spec.region]) {
+      const rs = LEAD_REGIONS[spec.region];
+      out = out.filter((r) => rs.countries.includes(canonLeadCountry(r.country)) || rs.regions.includes(r.region));
+    }
+    if (spec.channel) out = out.filter((r) => r.channel === spec.channel);
+    if (spec.xchannel) { const xs = spec.xchannel.split(",").map((x) => x.trim()); out = out.filter((r) => !xs.includes(r.channel)); }
+    if (spec.scale) out = out.filter((r) => r.scale === spec.scale);
+    if (spec.xscale) { const xs = spec.xscale.split(",").map((x) => x.trim()); out = out.filter((r) => !xs.includes(r.scale)); }
+    if (spec.risk) out = out.filter((r) => !!r.counterparty_warning);
+    if (spec.brand) {
+      const labels = spec.brand.split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
+      const anyMode = spec.brandmode === "any";
+      out = out.filter((r) => {
+        const held = (r.anchors_observed || []).map((a) => String(a).toLowerCase());
+        return anyMode ? labels.some((l) => held.includes(l)) : labels.every((l) => held.includes(l));
+      });
+    }
+    out.sort((a, b) => (b.anchor_overlap_count || 0) - (a.anchor_overlap_count || 0));
+    return out;
+  }
+  function leadSheetTitle(spec, rows) {
+    const parts = [];
+    if (spec.risk) parts.push("Counterparty Risk");
+    if (spec.brand) parts.push(spec.brand.replace(/,/g, " + "));
+    if (spec.city) parts.push(spec.city);
+    if (spec.country) parts.push(canonLeadCountry(spec.country) || spec.country);
+    if (spec.region) parts.push(spec.region);
+    if (spec.lane && rows && rows.length) parts.push(rows[0].lane_name || spec.lane);
+    if (spec.channel) parts.push(String(spec.channel).replace(/_/g, " "));
+    return parts.length ? parts.join(" - ") : "Stockist";
+  }
+  function leadFileSlug(spec) {
+    if (spec.legacy) return spec.lane;
+    return Object.keys(spec).sort().map((k) => k + "-" + String(spec[k]).toLowerCase().replace(/[^a-z0-9]+/g, "-")).join("-").slice(0, 80) || "lead-sheet";
+  }
+  // Filtered sheet: one entry per door, its lane rows as depth
+  // lines. The view holds active doors with verified scores only,
+  // so doors still being checked are named in the chat answer and
+  // are not carried here - the closing lines say so.
+  function leadSheetDocFiltered(rows, spec) {
+    const byDoor = new Map();
+    rows.forEach((r) => { if (!byDoor.has(r.door_id)) byDoor.set(r.door_id, []); byDoor.get(r.door_id).push(r); });
+    const doors = [...byDoor.values()];
+    const lines = [];
+    lines.push("# " + leadSheetTitle(spec, rows) + " - Lead Sheet");
+    lines.push("[[cards]]");
+    lines.push("Verdict: " + doors.length + " active doors match this list (" + rows.length + " lane-scored rows), ranked by anchor-brand overlap. Leads from public sources - not recommendations.");
+    doors.forEach((rs) => {
+      const r = rs[0];
+      lines.push("### " + r.name + (r.city ? " - " + r.city : "") + (r.country ? ", " + r.country : ""));
+      rs.forEach((x) => { lines.push("- " + (x.lane_name || x.lane_slug) + " depth: " + x.anchor_overlap_count + " of " + x.lane_anchor_total + " (" + Math.round((x.overlap_pct || 0) * 100) + "%)"); });
+      const stocks = [...new Set(rs.flatMap((x) => x.anchors_observed || []))];
+      if (stocks.length) lines.push("- Stocks: " + stocks.join(", "));
+      lines.push("- Type: " + String(r.channel || "").replace(/_/g, " ") + (r.scale ? " / " + String(r.scale).replace(/_/g, " ") : ""));
+      if (r.address) lines.push("- Address: " + r.address);
+      lines.push("- Phone: " + (r.phone || "not published"));
+      lines.push("- Website: " + (r.website || "not published"));
+      lines.push("- Email: " + (r.email || "not published"));
+      if (r.social) lines.push("- Social: " + r.social);
+      if (r.commercial_model) lines.push("- Commercial model: " + String(r.commercial_model).replace(/_/g, " "));
+      lines.push("- Checked: " + (r.last_verified_at || "not recorded"));
+      if (r.counterparty_warning) lines.push("- Counterparty warning: " + r.counterparty_warning);
+    });
+    lines.push("---");
+    lines.push("These are leads from public sources, checked on the dates shown - not recommendations. Fit is judged against your own price points.");
+    lines.push("This sheet lists the active, lane-scored doors behind the answer's filters; doors still being checked are named in the answer itself and are not carried here.");
+    return lines.join("\n");
+  }
   function leadSheetDoc(rows) {
     const r0 = rows[0];
     const lines = [];
@@ -1265,24 +1401,23 @@ async function buildReportPdf(PDFLib, rawText, subtitle) {
     });
     return out.join("\n");
   }
-  async function exportLeadSheet(slug, btn, hostEl) {
+  async function exportLeadSheet(spec, btn, hostEl) {
     if (!window.PDFLib) { btn.textContent = "PDF maker unavailable - try again shortly"; return; }
     const old = btn.textContent;
     btn.disabled = true; btn.textContent = "Building lead sheet...";
     try {
-      const { data: rows, error } = await sb.from("concierge_door_leads")
-        .select("name, city, country, channel, scale, lane_name, anchor_overlap_count, lane_anchor_total, overlap_pct, anchors_observed, address, phone, website, email, social, commercial_model, last_verified_at, counterparty_warning")
-        .eq("lane_slug", slug)
-        .order("anchor_overlap_count", { ascending: false });
-      if (error || !rows || !rows.length) throw new Error("no rows");
-      const url = await makePdfUrl(leadSheetDoc(rows));
+      const rows = await fetchLeadRows(spec);
+      if (!rows || !rows.length) throw new Error("no rows");
+      const laneOnly = spec.legacy || (spec.lane && Object.keys(spec).length === 1);
+      const slug = leadFileSlug(spec);
+      const url = await makePdfUrl(laneOnly ? leadSheetDoc(rows) : leadSheetDocFiltered(rows, spec));
       const csvUrl = URL.createObjectURL(new Blob([leadSheetCsv(rows)], { type: "text/csv" }));
       const wrap = document.createElement("div");
       // Save/share is the primary action (Jay, Dec 2, 2026): the opened
       // PDF view on mobile offers no way to keep the file, so the sheet
       // is handed to the share sheet (Save to Files, AirDrop, Mail)
       // first, and opening it becomes the smaller preview link.
-      wrap.innerHTML = 'Lead sheet ready (' + rows.length + ' doors). ';
+      wrap.innerHTML = 'Lead sheet ready (' + new Set(rows.map((r) => r.door_id)).size + ' doors). ';
       const shareBtn = document.createElement("button");
       shareBtn.className = "pdfbtn"; shareBtn.textContent = "Save / Share Lead Sheet (PDF)";
       shareBtn.onclick = async () => {
