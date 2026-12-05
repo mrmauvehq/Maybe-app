@@ -54,6 +54,14 @@
   .dc-name { font-weight:700; color:var(--plum); letter-spacing:.02em; margin-right:2px; }
   .dc-tag { font-size:12px; background:#fff; border:1px solid var(--line); border-radius:999px; padding:2px 8px; color:var(--plum); white-space:nowrap; }
   .dc-alert { background:#fbe9e4; border-color:#dfa295; color:#8c2f24; font-weight:600; }
+  .dc-sections { display:grid; gap:6px; margin-bottom:10px; }
+  .dc-sec { border-radius:8px; padding:7px 10px; font-size:13.5px; line-height:1.45; }
+  .dc-sec .dc-lab { display:block; font-size:10.5px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; margin-bottom:2px; }
+  .dc-t0 { background:#f7eaf1; } .dc-t0 .dc-lab { color:#7c445f; }
+  .dc-t1 { background:#eeebf7; } .dc-t1 .dc-lab { color:#5b4f86; }
+  .dc-t2 { background:#ebf1e9; } .dc-t2 .dc-lab { color:#48624c; }
+  .dc-t3 { background:#f8f1e2; } .dc-t3 .dc-lab { color:#7d6234; }
+  .dc-t4 { background:#e9f0f5; } .dc-t4 .dc-lab { color:#446078; }
   .copybtn { margin-top:9px; padding:3px 11px; font-size:11.5px; font-weight:600; border-radius:999px;
     background:none; color:var(--plum); border:1px solid var(--line); width:auto; opacity:.8; }
   .msg.bot.pressing { -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; background:#f3e3ea; }
@@ -738,15 +746,35 @@
     // the answer. Answers already in the chat history carry the
     // same line, so they pick the strip up too.
     let cardHtml = "";
-    const cm = displayText.match(/^\*\*([^*]+)\*\* \u00b7 Status: ([^\u00b7\n]+?)(?: \u00b7 Alert: (Counterparty warning))?(?: \u00b7 Checked: ([^\u00b7\n]+))?\s*\n\n/);
+    const cm = displayText.match(/^\*\*([^*]+)\*\* \u00b7 Status: ([^\u00b7\n]+?)(?: \u00b7 Alert: (Counterparty warning))?(?: \u00b7 Checked: ([^\u00b7\n]+))?\n/);
     if (cm) {
-      displayText = displayText.slice(cm[0].length);
       const escH = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+      let rest = displayText.slice(cm[0].length);
+      // v134: the function's card may carry the locked section
+      // lines under the strip. Lift them into tinted blocks; a
+      // strip-only answer (everything before v134, and every
+      // answer already in history) renders exactly as before.
+      const SEC = /^(Doors|Entity|Departments|Price band|Sale snapshot|Lanes|Contact|Financials|Payment): (.*)$/;
+      const secs = [];
+      while (true) {
+        const nl = rest.indexOf("\n");
+        const line = nl === -1 ? rest : rest.slice(0, nl);
+        const sm = line.match(SEC);
+        if (!sm) break;
+        secs.push([sm[1], sm[2]]);
+        rest = nl === -1 ? "" : rest.slice(nl + 1);
+      }
+      displayText = rest.replace(/^\n+/, "");
       cardHtml = '<div class="doorcard"><span class="dc-name">' + escH(cm[1]) + '</span>'
         + '<span class="dc-tag">Status: ' + escH(cm[2].trim()) + '</span>'
         + (cm[3] ? '<span class="dc-tag dc-alert">Alert: ' + escH(cm[3]) + '</span>' : '')
         + (cm[4] ? '<span class="dc-tag">Checked: ' + escH(cm[4].trim()) + '</span>' : '')
         + '</div>';
+      if (secs.length) {
+        cardHtml += '<div class="dc-sections">' + secs.map((sv, i) =>
+          '<div class="dc-sec dc-t' + (i % 5) + '"><span class="dc-lab">' + escH(sv[0]) + '</span>' + escH(sv[1]) + '</div>'
+        ).join("") + '</div>';
+      }
     }
     let leadSpec = null;
     const lm = text.match(/\[\[lead-sheet:\s*([^\]]+?)\s*\]\]/i);
