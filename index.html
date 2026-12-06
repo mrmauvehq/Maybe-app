@@ -134,6 +134,29 @@
   .cd-yv { margin-top:20px; border-top:2px solid var(--plum); padding-top:12px; }
   .cd-yv h3 { font-size:10.5px; letter-spacing:2.5px; color:var(--plum); margin:0; font-weight:600; }
   .cd-yvtitle { font-size:16px; font-weight:700; margin-top:5px; }
+  .cd-kick { font-family:"Helvetica Neue", Arial, sans-serif; font-size:10.5px; font-weight:700; letter-spacing:3.2px; color:var(--plum); }
+  .cd-h1 { font-family:Georgia, "Times New Roman", serif; font-size:34px; font-weight:400; line-height:1.05; color:var(--ink); margin-top:8px; }
+  .cd-deck { font-family:Georgia, "Times New Roman", serif; font-style:italic; font-size:15.5px; line-height:1.45; color:#3d3238; margin-top:9px; }
+  .cd-count { font-family:"Helvetica Neue", Arial, sans-serif; font-size:11px; letter-spacing:1.8px; color:var(--ink); margin-top:14px; }
+  .cd-count b { color:var(--plum); }
+  .cd-hero { position:relative; margin-top:14px; cursor:pointer; }
+  .cd-hero img { width:100%; display:block; }
+  .cd-hero .play { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:58px; height:58px; border-radius:50%; border:1.5px solid rgba(255,255,255,.92); background:rgba(13,10,11,.32); color:#fff; display:flex; align-items:center; justify-content:center; font-size:19px; padding-left:4px; }
+  .cd-hcap { position:absolute; right:11px; bottom:9px; text-align:right; color:#fff; text-shadow:0 1px 8px rgba(0,0,0,.55); }
+  .cd-hcap .b { display:block; font-family:Georgia, "Times New Roman", serif; font-size:16.5px; }
+  .cd-hcap .s { display:block; font-family:Georgia, "Times New Roman", serif; font-style:italic; font-size:12px; opacity:.94; }
+  .cd-gname { font-family:Georgia, "Times New Roman", serif; font-size:18px; font-weight:400; letter-spacing:.3px; }
+  .cd-mech { font-family:Georgia, "Times New Roman", serif; font-size:14.5px; }
+  .cd-controls { margin-top:16px; }
+  .cd-select { appearance:none; -webkit-appearance:none; border:none; border-bottom:1px solid var(--ink); border-radius:0; background:transparent; font-size:12px; letter-spacing:1.2px; padding:7px 4px; }
+  .cd-seg { border:none; border-bottom:1px solid var(--ink); border-radius:0; }
+  .cd-seg button { background:transparent; font-size:12px; letter-spacing:1.2px; }
+  .cd-seg button.on { background:transparent; color:var(--plum); font-weight:700; }
+  .cd-tileimg { height:auto; cursor:pointer; background:none; }
+  .cd-tileimg img { width:100%; display:block; border-radius:8px; }
+  .cd-tile iframe { width:100%; aspect-ratio:900/571; border:0; display:block; }
+  .cd-dbrand { font-family:Georgia, "Times New Roman", serif; font-weight:400; }
+  .cd-dcamp { font-family:Georgia, "Times New Roman", serif; font-style:italic; }
   .hexrail { display:flex; gap:5px; align-items:flex-end; margin:10px 0 8px; }
   .hexrail .rule { flex:1; border-bottom:2px solid var(--plum); margin-bottom:2px; }
   .fr-title { font-size:24px; font-weight:700; letter-spacing:2.6px; color:var(--plum); font-family:"Arial Narrow", Arial, sans-serif; }
@@ -244,8 +267,11 @@
 
     <div id="pageCreativeDesk" style="display:none">
     <div class="card">
-      <div class="cd-title">CAMPAIGN GENRES</div>
-      <div class="sub" style="margin-bottom:6px">Genres by mechanic - how each is staged in film and stills, sequenced, and rolled out across social. Dated specimens for every genre, and your version of each.</div>
+      <div class="cd-kick">CREATIVE DESK</div>
+      <div class="cd-h1">Campaign Genres</div>
+      <div class="cd-deck">Genres by mechanic - how each is staged in film and stills, sequenced, and rolled out across social. Dated specimens for every genre, and your version of each.</div>
+      <div class="cd-count" id="deskCount"></div>
+      <div id="deskHero"></div>
       <div id="deskShelf">
         <div class="cd-controls">
           <select id="deskLane" class="cd-select">
@@ -450,6 +476,30 @@
     if (sp.date_precision === "season") return sp.event_date;
     return d.toLocaleDateString("en-US", { month: "short", year: "numeric" });
   }
+  function embedUrl(u) {
+    if (!u) return "";
+    const m = String(u).match(/instagram\.com\/(reel|p)\/([A-Za-z0-9_-]+)/);
+    return m ? "https://www.instagram.com/" + m[1] + "/" + m[2] + "/embed" : "";
+  }
+  function playInto(el, sp) {
+    const eu = embedUrl(sp.visual_url);
+    if (!eu) { if (sp.visual_url) window.open(sp.visual_url, "_blank"); return; }
+    el.innerHTML = "<iframe src='" + eu + "' allowfullscreen scrolling='no' allow='autoplay; encrypted-media' style='width:100%;aspect-ratio:900/571;border:0;display:block;background:#000'></iframe>" +
+      "<div style='padding:6px 2px 0;font-size:12px;font-style:italic;color:#6f5f66'>Playing from the house's own account. <a href='" + esc(sp.visual_url) + "' target='_blank' rel='noopener'>Open on Instagram</a></div>";
+    el.style.cursor = "default";
+  }
+  function renderHero() {
+    const hero = $("deskHero");
+    const v = deskSpecimens.filter(sp => sp.standing === "verified");
+    $("deskCount").innerHTML = "<b>" + v.length + " VERIFIED SPECIMEN" + (v.length === 1 ? "" : "S") + "</b> &nbsp;\u00B7&nbsp; " + deskGenres.length + " GENRES ON THE SHELF";
+    const lead = v.find(sp => sp.frame_url);
+    if (!lead) { hero.innerHTML = ""; return; }
+    const g = deskGenres.find(x => x.genre_id === lead.genre_id) || {};
+    hero.innerHTML = "<div class='cd-hero' id='cdHeroBox'><img src='" + esc(lead.frame_url) + "' alt=''>" +
+      (lead.visual_kind === "film" ? "<span class='play'>&#9654;</span>" : "") +
+      "<span class='cd-hcap'><span class='b'>" + esc(lead.brand_name) + "</span><span class='s'>" + esc(lead.campaign_name) + " - " + esc(g.name || "") + "</span></span></div>";
+    $("cdHeroBox").addEventListener("click", () => playInto($("cdHeroBox"), lead));
+  }
   async function loadDesk() {
     const list = $("genreList");
     list.innerHTML = "<div class='cd-empty'>Reading the shelf...</div>";
@@ -465,6 +515,7 @@
       return;
     }
     deskGenres = g.data || []; deskSpecimens = sp.data || [];
+    renderHero();
     renderShelf();
   }
   function renderShelf() {
@@ -490,7 +541,11 @@
         } else {
           const lead = specs[0];
           let tile = "";
-          if (lead.visual_url) {
+          if (lead.frame_url) {
+            tile = "<div class='cd-tile cd-tileimg' data-play='" + lead.specimen_id + "'><img src='" + esc(lead.frame_url) + "' alt=''>" +
+              (lead.visual_kind === "film" ? "<span class='play'><div>&#9654;</div></span>" : "") +
+              "<span class='cap'>" + esc((lead.visual_kind === "film" ? "FILM" : "CAMPAIGN STILL") + " \u00B7 " + lead.brand_name + " " + lead.campaign_name) + "</span></div>";
+          } else if (lead.visual_url) {
             tile = "<a class='cd-tile' style='background:linear-gradient(120deg,#8a4a63,#6d2e46)' href='" + esc(lead.visual_url) + "' target='_blank' rel='noopener'>" +
               (lead.visual_kind === "film" ? "<span class='play'><div>&#9654;</div></span>" : "") +
               "<span class='cap'>" + esc((lead.visual_kind === "film" ? "FILM" : "CAMPAIGN STILL") + " \u00B7 " + lead.brand_name + " " + lead.campaign_name) + "</span></a>";
@@ -527,6 +582,7 @@
       renderShelf();
     }));
     list.querySelectorAll("[data-jump]").forEach(sel => sel.addEventListener("change", () => { if (sel.value) openSpecimen(sel.value); }));
+    list.querySelectorAll("[data-play]").forEach(el => el.addEventListener("click", e => { e.stopPropagation(); const sp = deskSpecimens.find(x => x.specimen_id === el.getAttribute("data-play")); if (sp) playInto(el, sp); }));
   }
   async function openSpecimen(id) {
     const sp = deskSpecimens.find(x => x.specimen_id === id);
