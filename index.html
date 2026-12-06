@@ -525,7 +525,10 @@
       list.innerHTML = "<div class='cd-empty'>The desk could not be read just now - close and reopen the Creative Desk to retry.</div>";
       return;
     }
-    deskGenres = g.data || []; deskSpecimens = sp.data || [];
+    deskGenres = g.data || [];
+    // Jay's ruling (Dec 6, 2026): drafts stay in the store but off the
+    // shelf until he verifies them himself.
+    deskSpecimens = (sp.data || []).filter(sp => sp.standing === "verified");
     renderHero();
     renderShelf();
   }
