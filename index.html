@@ -90,6 +90,50 @@
   .tabbar { display:flex; gap:6px; margin:2px 0 14px; }
   .tabbtn { flex:1; background:#fff; color:#7a6a70; border:1px solid var(--line); border-radius:9px; padding:9px 0; font-size:12.5px; font-weight:600; letter-spacing:1.6px; width:auto; }
   .tabbtn.active { background:var(--plum); color:#fff; border-color:var(--plum); }
+  .cd-title { font-size:20px; font-weight:700; letter-spacing:2.5px; color:var(--ink); }
+  .cd-controls { display:flex; gap:8px; margin:14px 0 4px; }
+  .cd-select { flex:1.2; border:1px solid var(--line); border-radius:9px; padding:9px; font-size:13.5px; background:#fff; color:var(--ink); }
+  .cd-seg { flex:1; display:flex; border:1px solid var(--line); border-radius:9px; overflow:hidden; }
+  .cd-seg button { flex:1; border:none; background:#fff; color:#7a6a70; font-size:13px; cursor:pointer; padding:9px 0; width:auto; }
+  .cd-seg button.on { background:var(--plum); color:#fff; font-weight:600; }
+  .cd-genre { border:1px solid var(--line); border-radius:12px; margin-top:12px; overflow:hidden; background:#fff; }
+  .cd-grow { display:flex; align-items:stretch; cursor:pointer; }
+  .cd-swatch { width:10px; flex:none; }
+  .cd-ghead { flex:1; display:flex; justify-content:space-between; align-items:center; gap:10px; padding:13px 14px; }
+  .cd-gname { font-size:15.5px; font-weight:700; letter-spacing:.6px; }
+  .cd-gmeta { font-size:10.5px; letter-spacing:1px; color:#7a6a70; white-space:nowrap; }
+  .cd-gmeta b { color:var(--plum); }
+  .cd-gbody { border-top:1px solid var(--line); padding:13px 14px 14px; }
+  .cd-mech { font-size:13.5px; color:#4a3f44; line-height:1.55; }
+  .cd-tile { display:block; position:relative; border-radius:8px; height:140px; margin-bottom:12px; text-decoration:none; }
+  .cd-tile .cap { position:absolute; bottom:9px; left:11px; color:#fff; font-size:9.5px; letter-spacing:2px; text-shadow:0 1px 4px rgba(0,0,0,.45); }
+  .cd-tile .play { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; }
+  .cd-tile .play div { width:42px; height:42px; border:2px solid #fff; border-radius:50%; display:flex; align-items:center; justify-content:center; color:#fff; font-size:14px; padding-left:3px; background:rgba(0,0,0,.18); }
+  .cd-toolbar { display:flex; justify-content:space-between; align-items:center; margin:13px 0 9px; }
+  .cd-slabel { font-size:10px; font-weight:600; letter-spacing:2px; color:#7a6a70; }
+  .cd-jump { border:1px solid var(--line); border-radius:6px; font-size:11.5px; padding:4px 6px; max-width:180px; background:#fff; }
+  .cd-scard { display:flex; justify-content:space-between; align-items:center; gap:10px; border:1px solid var(--line); border-radius:9px; padding:10px 12px; margin-bottom:8px; cursor:pointer; background:#fff; }
+  .cd-scard .b { font-size:13px; color:var(--ink); }
+  .cd-scard .m { font-size:11.5px; color:#7a6a70; margin-top:2px; }
+  .cd-scard .r { text-align:right; flex:none; }
+  .cd-scope { font-size:9px; font-weight:600; letter-spacing:1.2px; padding:2px 7px; border-radius:99px; background:var(--soft); color:#7a6a70; }
+  .cd-scope.lane { background:#f3e3ea; color:var(--plum); }
+  .cd-inspect { display:block; font-size:11.5px; font-weight:600; color:var(--plum); margin-top:4px; }
+  .cd-toggle { width:100%; margin-top:2px; border:1px solid var(--line); border-radius:9px; background:#fff; color:var(--ink); font-size:12.5px; font-weight:600; padding:9px 12px; cursor:pointer; display:flex; justify-content:space-between; }
+  .cd-yvbtn { width:100%; margin-top:12px; background:var(--plum); color:#fff; border:none; border-radius:9px; font-size:13px; font-weight:600; padding:11px; cursor:pointer; }
+  .cd-empty { font-size:13px; color:#7a6a70; padding:8px 0; }
+  .cd-back { color:var(--plum); font-size:13px; cursor:pointer; background:none; border:none; padding:0; width:auto; }
+  .cd-dbrand { font-size:24px; font-weight:700; margin-top:10px; letter-spacing:.5px; }
+  .cd-dcamp { font-size:14px; color:#4a3f44; margin-top:2px; }
+  .cd-dtag { display:inline-block; font-size:9.5px; letter-spacing:1.5px; border:1px solid #b4552d; color:#b4552d; border-radius:99px; padding:2px 9px; margin-top:9px; font-weight:600; }
+  .cd-dtag.ok { border-color:var(--plum); color:var(--plum); }
+  .cd-sec { margin-top:18px; }
+  .cd-sec h3 { font-size:10.5px; letter-spacing:2.5px; color:var(--plum); margin:0 0 4px; font-weight:600; }
+  .cd-line { font-size:13.5px; line-height:1.55; padding:7px 0; border-bottom:1px solid #f3edef; color:#333; }
+  .cd-line:last-child { border-bottom:none; }
+  .cd-yv { margin-top:20px; border-top:2px solid var(--plum); padding-top:12px; }
+  .cd-yv h3 { font-size:10.5px; letter-spacing:2.5px; color:var(--plum); margin:0; font-weight:600; }
+  .cd-yvtitle { font-size:16px; font-weight:700; margin-top:5px; }
   .hexrail { display:flex; gap:5px; align-items:flex-end; margin:10px 0 8px; }
   .hexrail .rule { flex:1; border-bottom:2px solid var(--plum); margin-bottom:2px; }
   .fr-title { font-size:24px; font-weight:700; letter-spacing:2.6px; color:var(--plum); font-family:"Arial Narrow", Arial, sans-serif; }
@@ -148,6 +192,7 @@
     <div class="tabbar">
       <button class="tabbtn active" id="tabConcierge">CONCIERGE</button>
       <button class="tabbtn" id="tabFrontRow">FRONT ROW</button>
+      <button class="tabbtn" id="tabDesk">CREATIVE DESK</button>
     </div>
 
     <div id="pageConcierge">
@@ -194,6 +239,26 @@
         <div class="muted" id="dropMsg" style="padding-top:6px"></div>
       </div>
       <div class="fr-foot">Mauve - Front Row - pulled around the clock</div>
+    </div>
+    </div>
+
+    <div id="pageCreativeDesk" style="display:none">
+    <div class="card">
+      <div class="cd-title">CAMPAIGN GENRES</div>
+      <div class="sub" style="margin-bottom:6px">Genres by mechanic - how each is staged in film and stills, sequenced, and rolled out across social. Dated specimens for every genre, and your version of each.</div>
+      <div id="deskShelf">
+        <div class="cd-controls">
+          <select id="deskLane" class="cd-select">
+            <option value="all">All My Lanes</option>
+            <option value="luxury-rtw">Luxury RTW</option>
+            <option value="feminine-contemporary">Feminine / Printed / Occasion</option>
+            <option value="elevated-minimalist">Elevated / Minimalist</option>
+          </select>
+          <div class="cd-seg"><button id="deskAll" class="on">All</button><button id="deskRising">Rising</button></div>
+        </div>
+        <div id="genreList"></div>
+      </div>
+      <div id="deskSpecimen" style="display:none"></div>
     </div>
     </div>
 
@@ -326,19 +391,171 @@
   };
   function showPage(which) {
     const fr = which === "frontrow";
-    $("pageConcierge").style.display = fr ? "none" : "block";
+    const dk = which === "desk";
+    $("pageConcierge").style.display = (!fr && !dk) ? "block" : "none";
     $("pageFrontRow").style.display = fr ? "block" : "none";
-    $("tabConcierge").classList.toggle("active", !fr);
+    $("pageCreativeDesk").style.display = dk ? "block" : "none";
+    $("tabConcierge").classList.toggle("active", !fr && !dk);
     $("tabFrontRow").classList.toggle("active", fr);
+    $("tabDesk").classList.toggle("active", dk);
     if (fr) {
       const now = new Date();
       $("frDate").innerHTML = now.toLocaleDateString("en-US", { weekday: "long" }) + "<br>" +
         now.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
       loadWire();
     }
+    if (dk) loadDesk();
   }
   $("tabConcierge").onclick = () => showPage("concierge");
   $("tabFrontRow").onclick = () => showPage("frontrow");
+  $("tabDesk").onclick = () => showPage("desk");
+
+  // Creative Desk (Dec 6, 2026): Campaign Genres shelf, read from
+  // campaign_genres / specimens / specimen_steps. One shared shelf;
+  // the lane view is computed here from the asking brand's lanes.
+  // Standing is shown exactly as stored - a draft is labelled a draft.
+  const DESK_SHADES = ["#5b2740", "#6d2e46", "#8a4a63", "#a86b84", "#c99aab"];
+  const MY_LANES = ["luxury-rtw", "feminine-contemporary", "elevated-minimalist"];
+  let deskGenres = [], deskSpecimens = [], deskLane = "all", deskRising = false, deskOpenId = null;
+  const deskExpanded = {};
+  function inMyLanes(sp) { return (sp.lane_slugs || []).some(x => MY_LANES.indexOf(x) > -1); }
+  function laneSpecs(g) {
+    const all = deskSpecimens.filter(sp => sp.genre_id === g.genre_id);
+    return deskLane === "all" ? all : all.filter(sp => (sp.lane_slugs || []).indexOf(deskLane) > -1);
+  }
+  function thisQuarterBrands(g) {
+    const now = new Date(), q = Math.floor(now.getMonth() / 3), y = now.getFullYear();
+    const set = {};
+    deskSpecimens.filter(sp => sp.genre_id === g.genre_id && sp.event_date).forEach(sp => {
+      const d = new Date(sp.event_date + "T12:00:00");
+      if (d.getFullYear() === y && Math.floor(d.getMonth() / 3) === q) set[sp.brand_name] = 1;
+    });
+    return Object.keys(set).length;
+  }
+  function fmtDate(sp) {
+    if (!sp.event_date) return "Date not on record";
+    const d = new Date(sp.event_date + "T12:00:00");
+    if (sp.date_precision === "exact") return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+    if (sp.date_precision === "season") return sp.event_date;
+    return d.toLocaleDateString("en-US", { month: "short", year: "numeric" });
+  }
+  async function loadDesk() {
+    const list = $("genreList");
+    list.innerHTML = "<div class='cd-empty'>Reading the shelf...</div>";
+    const { data: sess } = await sb.auth.getSession();
+    if (!sess || !sess.session) {
+      list.innerHTML = "<div class='cd-empty'>Sign in again to read the desk - your session has lapsed.</div>";
+      return;
+    }
+    const g = await sb.from("campaign_genres").select("*").neq("status", "archived").order("shade_slot", { ascending: true });
+    const sp = await sb.from("specimens").select("*").order("event_date", { ascending: false, nullsFirst: false });
+    if (g.error || sp.error) {
+      list.innerHTML = "<div class='cd-empty'>The desk could not be read just now - close and reopen the Creative Desk to retry.</div>";
+      return;
+    }
+    deskGenres = g.data || []; deskSpecimens = sp.data || [];
+    renderShelf();
+  }
+  function renderShelf() {
+    const list = $("genreList");
+    const gs = deskGenres.filter(g => {
+      if (deskLane !== "all" && !laneSpecs(g).length && deskSpecimens.some(sp => sp.genre_id === g.genre_id)) return false;
+      if (deskRising && thisQuarterBrands(g) < 1) return false;
+      return true;
+    });
+    if (!gs.length) { list.innerHTML = "<div class='cd-empty' style='margin-top:12px'>Nothing matches this filter yet.</div>"; return; }
+    list.innerHTML = gs.map(g => {
+      const specs = laneSpecs(g);
+      const total = deskSpecimens.filter(sp => sp.genre_id === g.genre_id);
+      const nq = thisQuarterBrands(g);
+      const meta = total.length === 0 ? esc(g.status.toUpperCase())
+        : esc(g.status.toUpperCase()) + " \u00B7 " + total.length + (nq ? " \u00B7 <b>+" + nq + " THIS QUARTER</b>" : "");
+      let body = "";
+      if (deskOpenId === g.genre_id) {
+        if (!total.length) {
+          body = "<div class='cd-gbody'><div class='cd-mech'>" + esc(g.mechanic || "") + "</div><div class='cd-empty'>Awaiting its first specimen.</div></div>";
+        } else if (!specs.length) {
+          body = "<div class='cd-gbody'><div class='cd-mech'>" + esc(g.mechanic || "") + "</div><div class='cd-empty'>None in this lane yet - the reference specimens still apply across the genre.</div></div>";
+        } else {
+          const lead = specs[0];
+          let tile = "";
+          if (lead.visual_url) {
+            tile = "<a class='cd-tile' style='background:linear-gradient(120deg,#8a4a63,#6d2e46)' href='" + esc(lead.visual_url) + "' target='_blank' rel='noopener'>" +
+              (lead.visual_kind === "film" ? "<span class='play'><div>&#9654;</div></span>" : "") +
+              "<span class='cap'>" + esc((lead.visual_kind === "film" ? "FILM" : "CAMPAIGN STILL") + " \u00B7 " + lead.brand_name + " " + lead.campaign_name) + "</span></a>";
+          }
+          const jump = "<select class='cd-jump' data-jump='" + g.genre_id + "'><option value=''>Jump to specimen...</option>" +
+            specs.map(sp => "<option value='" + sp.specimen_id + "'>" + esc(sp.brand_name + " (" + fmtDate(sp) + ")") + "</option>").join("") + "</select>";
+          const showAll = !!deskExpanded[g.genre_id];
+          const vis = showAll ? specs : specs.slice(0, 3);
+          const cards = vis.map(sp =>
+            "<div class='cd-scard' data-spec='" + sp.specimen_id + "'><div><div class='b'><b>" + esc(sp.brand_name) + "</b> \u00B7 " + esc(sp.campaign_name) + "</div>" +
+            "<div class='m'>" + esc(fmtDate(sp)) + (sp.standing === "draft" ? " \u00B7 Draft - not verified" : " \u00B7 Verified") + "</div></div>" +
+            "<div class='r'><span class='cd-scope" + (inMyLanes(sp) ? " lane" : "") + "'>" + (inMyLanes(sp) ? "IN YOUR LANES" : "REFERENCE") + "</span><span class='cd-inspect'>Inspect \u2192</span></div></div>").join("");
+          body = "<div class='cd-gbody'>" + tile + "<div class='cd-mech'>" + esc(g.mechanic || "") + "</div>" +
+            "<div class='cd-toolbar'><span class='cd-slabel'>" + specs.length + " SPECIMEN" + (specs.length === 1 ? "" : "S") + "</span>" + jump + "</div>" + cards +
+            (specs.length > 3 ? "<button class='cd-toggle' data-toggle='" + g.genre_id + "'><span>" + (showAll ? "Collapse" : "Show all " + specs.length + " specimens") + "</span><span>" + (showAll ? "\u25B4" : "\u25BE") + "</span></button>" : "") +
+            "<button class='cd-yvbtn' data-yv='" + lead.specimen_id + "'>Open &amp; Your Version</button></div>";
+        }
+      }
+      const shade = DESK_SHADES[(g.shade_slot - 1) % DESK_SHADES.length];
+      return "<div class='cd-genre'><div class='cd-grow' data-genre='" + g.genre_id + "'><div class='cd-swatch' style='background:" + shade + "'></div>" +
+        "<div class='cd-ghead'><span class='cd-gname'>" + esc(g.name.toUpperCase()) + "</span><span class='cd-gmeta'>" + meta + (deskOpenId === g.genre_id ? " \u25BE" : " \u25B8") + "</span></div></div>" + body + "</div>";
+    }).join("");
+    list.querySelectorAll("[data-genre]").forEach(el => el.addEventListener("click", () => {
+      const id = el.getAttribute("data-genre");
+      deskOpenId = deskOpenId === id ? null : id;
+      renderShelf();
+    }));
+    list.querySelectorAll("[data-spec]").forEach(el => el.addEventListener("click", e => { e.stopPropagation(); openSpecimen(el.getAttribute("data-spec")); }));
+    list.querySelectorAll("[data-yv]").forEach(el => el.addEventListener("click", e => { e.stopPropagation(); openSpecimen(el.getAttribute("data-yv")); }));
+    list.querySelectorAll("[data-toggle]").forEach(el => el.addEventListener("click", e => {
+      e.stopPropagation();
+      const id = el.getAttribute("data-toggle");
+      deskExpanded[id] = !deskExpanded[id];
+      renderShelf();
+    }));
+    list.querySelectorAll("[data-jump]").forEach(sel => sel.addEventListener("change", () => { if (sel.value) openSpecimen(sel.value); }));
+  }
+  async function openSpecimen(id) {
+    const sp = deskSpecimens.find(x => x.specimen_id === id);
+    if (!sp) return;
+    const g = deskGenres.find(x => x.genre_id === sp.genre_id) || {};
+    const box = $("deskSpecimen");
+    box.innerHTML = "<div class='cd-empty'>Reading the specimen...</div>";
+    $("deskShelf").style.display = "none";
+    box.style.display = "block";
+    const st = await sb.from("specimen_steps").select("*").eq("specimen_id", id).order("step_date", { ascending: true, nullsFirst: false });
+    const steps = st.error ? [] : (st.data || []);
+    const el = (k, v) => v ? "<div class='cd-line'><b>" + k + "</b> - " + esc(v) + "</div>" : "";
+    const stepLine = stp => {
+      const d = stp.step_date ? new Date(stp.step_date + "T12:00:00") : null;
+      const dl = !d ? "" : (stp.date_precision === "exact" ? d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : d.toLocaleDateString("en-US", { month: "short", year: "numeric" }));
+      return "<div class='cd-line'>" + (dl ? "<b>" + dl + "</b> - " : "") + esc(stp.description) +
+        (stp.source_url ? " <a href='" + esc(stp.source_url) + "' target='_blank' rel='noopener'>Source</a>" : "") + "</div>";
+    };
+    box.innerHTML =
+      "<button class='cd-back' id='deskBack1'>\u2190 " + esc(g.name || "Genre") + "</button>" +
+      "<div class='cd-dbrand'>" + esc(sp.brand_name.toUpperCase()) + "</div>" +
+      "<div class='cd-dcamp'>" + esc(sp.campaign_name) + " \u00B7 " + esc(fmtDate(sp)) + "</div>" +
+      (sp.standing === "draft" ? "<span class='cd-dtag'>DRAFT - NOT VERIFIED</span>" : "<span class='cd-dtag ok'>VERIFIED</span>") +
+      " <span class='cd-scope" + (inMyLanes(sp) ? " lane" : "") + "'>" + (inMyLanes(sp) ? "IN YOUR LANES" : "REFERENCE") + "</span>" +
+      "<div class='cd-sec'><h3>THE ELEMENTS</h3>" +
+        el("Setting", sp.elements_setting) + el("Casting", sp.elements_casting) + el("Product's role", sp.elements_product_role) + el("Mechanic", sp.elements_mechanic) + "</div>" +
+      "<div class='cd-sec'><h3>THE ROLLOUT</h3>" + (steps.length ? steps.map(stepLine).join("") : "<div class='cd-line'>No steps on record yet - steps join this record as each is checked.</div>") + "</div>" +
+      (sp.credits ? "<div class='cd-sec'><h3>CREDITS</h3><div class='cd-line'>" + esc(sp.credits) + "</div></div>" : "") +
+      (sp.source_label || sp.source_url ? "<div class='cd-sec'><h3>SOURCES</h3><div class='cd-line'>" + esc(sp.source_label || "") +
+        (sp.source_url ? " <a href='" + esc(sp.source_url) + "' target='_blank' rel='noopener'>Source</a>" : "") + "</div></div>" : "") +
+      "<div class='cd-yv'><h3>YOUR VERSION - MAUVE ANALYSIS</h3><div class='cd-yvtitle'>" + esc((g.name || "") + ", at your scale") + "</div>" +
+        el("Assets", g.playbook_assets) + el("Sequence", g.playbook_sequence) + el("Spend shape", g.playbook_spend) + "</div>" +
+      "<button class='cd-yvbtn' id='deskBack2'>Back to Shelf</button>";
+    const back = () => { box.style.display = "none"; $("deskShelf").style.display = "block"; };
+    $("deskBack1").addEventListener("click", back);
+    $("deskBack2").addEventListener("click", back);
+  }
+  $("deskLane").addEventListener("change", e => { deskLane = e.target.value; renderShelf(); });
+  $("deskAll").addEventListener("click", () => { deskRising = false; $("deskAll").classList.add("on"); $("deskRising").classList.remove("on"); renderShelf(); });
+  $("deskRising").addEventListener("click", () => { deskRising = true; $("deskRising").classList.add("on"); $("deskAll").classList.remove("on"); renderShelf(); });
 
   const chatHistory = [];
   let greeted = false;
