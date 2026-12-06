@@ -489,7 +489,7 @@
   function renderHero() {
     const hero = $("deskHero");
     const v = deskSpecimens.filter(sp => sp.standing === "verified");
-    $("deskCount").innerHTML = "<b>" + v.length + " VERIFIED SPECIMEN" + (v.length === 1 ? "" : "S") + "</b> &nbsp;\u00B7&nbsp; " + deskGenres.length + " GENRES ON THE SHELF";
+    $("deskCount").innerHTML = "<b>" + v.length + " VERIFIED CAMPAIGN" + (v.length === 1 ? "" : "S") + "</b> &nbsp;\u00B7&nbsp; " + deskGenres.length + " GENRES ON THE SHELF";
     const lead = v.find(sp => sp.frame_url);
     if (!lead) { hero.innerHTML = ""; return; }
     const g = deskGenres.find(x => x.genre_id === lead.genre_id) || {};
@@ -533,7 +533,7 @@
       let body = "";
       if (deskOpenId === g.genre_id) {
         if (!total.length) {
-          body = "<div class='cd-gbody'><div class='cd-mech'>" + esc(g.mechanic || "") + "</div><div class='cd-empty'>Awaiting its first specimen.</div></div>";
+          body = "<div class='cd-gbody'><div class='cd-mech'>" + esc(g.mechanic || "") + "</div><div class='cd-empty'>Awaiting its first campaign.</div></div>";
         } else if (!specs.length) {
           body = "<div class='cd-gbody'><div class='cd-mech'>" + esc(g.mechanic || "") + "</div><div class='cd-empty'>None in this lane yet - the reference specimens still apply across the genre.</div></div>";
         } else {
@@ -548,7 +548,7 @@
               (lead.visual_kind === "film" ? "<span class='play'><div>&#9654;</div></span>" : "") +
               "<span class='cap'>" + esc((lead.visual_kind === "film" ? "FILM" : "CAMPAIGN STILL") + " \u00B7 " + lead.brand_name + " " + lead.campaign_name) + "</span></a>";
           }
-          const jump = "<select class='cd-jump' data-jump='" + g.genre_id + "'><option value=''>Jump to specimen...</option>" +
+          const jump = "<select class='cd-jump' data-jump='" + g.genre_id + "'><option value=''>Jump to campaign...</option>" +
             specs.map(sp => "<option value='" + sp.specimen_id + "'>" + esc(sp.brand_name + " (" + fmtDate(sp) + ")") + "</option>").join("") + "</select>";
           const showAll = !!deskExpanded[g.genre_id];
           const vis = showAll ? specs : specs.slice(0, 3);
@@ -557,8 +557,8 @@
             "<div class='m'>" + esc(fmtDate(sp)) + (sp.standing === "draft" ? " \u00B7 Draft - not verified" : " \u00B7 Verified") + "</div></div>" +
             "<div class='r'><span class='cd-scope" + (inMyLanes(sp) ? " lane" : "") + "'>" + (inMyLanes(sp) ? "IN YOUR LANES" : "REFERENCE") + "</span><span class='cd-inspect'>Inspect \u2192</span></div></div>").join("");
           body = "<div class='cd-gbody'>" + tile + "<div class='cd-mech'>" + esc(g.mechanic || "") + "</div>" +
-            "<div class='cd-toolbar'><span class='cd-slabel'>" + specs.length + " SPECIMEN" + (specs.length === 1 ? "" : "S") + "</span>" + jump + "</div>" + cards +
-            (specs.length > 3 ? "<button class='cd-toggle' data-toggle='" + g.genre_id + "'><span>" + (showAll ? "Collapse" : "Show all " + specs.length + " specimens") + "</span><span>" + (showAll ? "\u25B4" : "\u25BE") + "</span></button>" : "") +
+            "<div class='cd-toolbar'><span class='cd-slabel'>" + specs.length + " CAMPAIGN" + (specs.length === 1 ? "" : "S") + "</span>" + jump + "</div>" + cards +
+            (specs.length > 3 ? "<button class='cd-toggle' data-toggle='" + g.genre_id + "'><span>" + (showAll ? "Collapse" : "Show all " + specs.length + " campaigns") + "</span><span>" + (showAll ? "\u25B4" : "\u25BE") + "</span></button>" : "") +
             "<button class='cd-yvbtn' data-yv='" + lead.specimen_id + "'>Open &amp; Your Version</button></div>";
         }
       }
@@ -587,7 +587,7 @@
     if (!sp) return;
     const g = deskGenres.find(x => x.genre_id === sp.genre_id) || {};
     const box = $("deskSpecimen");
-    box.innerHTML = "<div class='cd-empty'>Reading the specimen...</div>";
+    box.innerHTML = "<div class='cd-empty'>Reading the campaign...</div>";
     $("deskShelf").style.display = "none";
     box.style.display = "block";
     const st = await sb.from("specimen_steps").select("*").eq("specimen_id", id).order("step_date", { ascending: true, nullsFirst: false });
