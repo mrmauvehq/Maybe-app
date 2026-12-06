@@ -157,6 +157,10 @@
   .cd-tile iframe { width:100%; aspect-ratio:900/571; border:0; display:block; }
   .cd-dbrand { font-family:Georgia, "Times New Roman", serif; font-weight:400; }
   .cd-dcamp { font-family:Georgia, "Times New Roman", serif; font-style:italic; }
+  .cd-stepvid { position:relative; margin:9px 0 5px; cursor:pointer; }
+  .cd-stepvid img { width:100%; display:block; border-radius:6px; }
+  .cd-stepvid .play { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:44px; height:44px; border-radius:50%; border:1.5px solid rgba(255,255,255,.92); background:rgba(13,10,11,.32); color:#fff; display:flex; align-items:center; justify-content:center; font-size:15px; padding-left:3px; }
+  .cd-stepvid iframe { width:100%; border:0; display:block; }
   .hexrail { display:flex; gap:5px; align-items:flex-end; margin:10px 0 8px; }
   .hexrail .rule { flex:1; border-bottom:2px solid var(--plum); margin-bottom:2px; }
   .fr-title { font-size:24px; font-weight:700; letter-spacing:2.6px; color:var(--plum); font-family:"Arial Narrow", Arial, sans-serif; }
@@ -478,7 +482,7 @@
   }
   function playInto(el, sp) {
     if (!sp.embed_url) { if (sp.visual_url) window.open(sp.visual_url, "_blank"); return; }
-    el.innerHTML = "<iframe src='" + esc(sp.embed_url) + "' allowfullscreen allow='autoplay; encrypted-media; picture-in-picture' style='width:100%;aspect-ratio:16/9;border:0;display:block;background:#000'></iframe>" +
+    el.innerHTML = "<iframe src='" + esc(sp.embed_url) + "' allowfullscreen allow='autoplay; encrypted-media; picture-in-picture' style='width:100%;aspect-ratio:" + (sp.embed_ratio || "16/9") + ";border:0;display:block;background:#000'></iframe>" +
       "<div style='padding:6px 2px 0;font-size:12px;font-style:italic;color:#6f5f66'>Playing from the house's own channel." + (sp.visual_url ? " <a href='" + esc(sp.visual_url) + "' target='_blank' rel='noopener'>Watch on Instagram</a>" : "") + "</div>";
     el.style.cursor = "default";
   }
@@ -592,8 +596,9 @@
     const stepLine = stp => {
       const d = stp.step_date ? new Date(stp.step_date + "T12:00:00") : null;
       const dl = !d ? "" : (stp.date_precision === "exact" ? d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : d.toLocaleDateString("en-US", { month: "short", year: "numeric" }));
+      const media = stp.embed_url ? "<div class='cd-stepvid' data-stepplay='" + esc(stp.embed_url) + "' data-stepratio='" + esc(stp.embed_ratio || "16/9") + "'><img src='" + esc(stp.frame_url || "") + "' alt=''><span class='play'><span>&#9654;</span></span></div>" : "";
       return "<div class='cd-line'>" + (dl ? "<b>" + dl + "</b> - " : "") + esc(stp.description) +
-        (stp.source_url ? " <a href='" + esc(stp.source_url) + "' target='_blank' rel='noopener'>Source</a>" : "") + "</div>";
+        (stp.source_url ? " <a href='" + esc(stp.source_url) + "' target='_blank' rel='noopener'>Source</a>" : "") + media + "</div>";
     };
     box.innerHTML =
       "<button class='cd-back' id='deskBack1'>\u2190 " + esc(g.name || "Genre") + "</button>" +
@@ -610,6 +615,11 @@
       "<div class='cd-yv'><h3>YOUR VERSION - MAUVE ANALYSIS</h3><div class='cd-yvtitle'>" + esc((g.name || "") + ", at your scale") + "</div>" +
         el("Assets", g.playbook_assets) + el("Sequence", g.playbook_sequence) + el("Spend shape", g.playbook_spend) + "</div>" +
       "<button class='cd-yvbtn' id='deskBack2'>Back to Shelf</button>";
+    box.querySelectorAll("[data-stepplay]").forEach(el => el.addEventListener("click", () => {
+      const eu = el.getAttribute("data-stepplay"); const rt = el.getAttribute("data-stepratio") || "16/9";
+      el.innerHTML = "<iframe src='" + eu + "' allowfullscreen allow='autoplay; encrypted-media; picture-in-picture' style='width:100%;aspect-ratio:" + rt + ";border:0;display:block;background:#000'></iframe>";
+      el.style.cursor = "default";
+    }));
     const back = () => { box.style.display = "none"; $("deskShelf").style.display = "block"; };
     $("deskBack1").addEventListener("click", back);
     $("deskBack2").addEventListener("click", back);
