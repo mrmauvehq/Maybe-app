@@ -162,6 +162,7 @@
   .cd-dbrand { font-family:Georgia, "Times New Roman", serif; font-weight:400; }
   .cd-dcamp { font-family:Georgia, "Times New Roman", serif; font-style:italic; }
   .cd-stepvid { position:relative; margin:9px 0 5px; cursor:pointer; border-radius:6px; overflow:hidden; background:#000; }
+  a.cd-stepvid { display:block; text-decoration:none; }
   .cd-stepvid img { width:100%; height:100%; object-fit:cover; display:block; }
   .cd-stepvid .play { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:44px; height:44px; border-radius:50%; border:1.5px solid rgba(255,255,255,.92); background:rgba(13,10,11,.32); color:#fff; display:flex; align-items:center; justify-content:center; font-size:15px; padding-left:3px; }
   .cd-stepvid iframe { width:100%; border:0; display:block; }
@@ -612,7 +613,9 @@
     const stepLine = stp => {
       const d = stp.step_date ? new Date(stp.step_date + "T12:00:00") : null;
       const dl = !d ? "" : (stp.date_precision === "exact" ? d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : d.toLocaleDateString("en-US", { month: "short", year: "numeric" }));
-      const media = stp.embed_url ? "<div class='cd-stepvid' style='aspect-ratio:" + esc(stp.embed_ratio || "16/9") + "' data-stepplay='" + esc(stp.embed_url) + "' data-stepratio='" + esc(stp.embed_ratio || "16/9") + "'><img src='" + esc(stp.frame_url || "") + "' alt=''><span class='play'><span>&#9654;</span></span></div>" : "";
+      const media = !stp.embed_url ? "" : (stp.embed_url.indexOf("/embed/") >= 0
+        ? "<div class='cd-stepvid' style='aspect-ratio:" + esc(stp.embed_ratio || "16/9") + "' data-stepplay='" + esc(stp.embed_url) + "' data-stepratio='" + esc(stp.embed_ratio || "16/9") + "'><img src='" + esc(stp.frame_url || "") + "' alt=''><span class='play'><span>&#9654;</span></span></div>"
+        : "<a class='cd-stepvid' style='aspect-ratio:" + esc(stp.embed_ratio || "16/9") + "' href='" + esc(stp.embed_url) + "' target='_blank' rel='noopener'><img src='" + esc(stp.frame_url || "") + "' alt=''><span class='play'><span>&#9654;</span></span></a>");
       return "<div class='cd-line'>" + (dl ? "<b>" + dl + "</b> - " : "") + esc(stp.description) +
         (stp.source_url ? " <a href='" + esc(stp.source_url) + "' target='_blank' rel='noopener'>Source</a>" : "") + media + "</div>";
     };
