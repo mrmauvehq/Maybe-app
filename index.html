@@ -134,6 +134,10 @@
   .cd-sec { margin-top:18px; }
   .cd-sec h3 { font-size:10.5px; letter-spacing:2.5px; color:var(--plum); margin:0 0 4px; font-weight:600; }
   .cd-line { font-size:13.5px; line-height:1.55; padding:7px 0; border-bottom:1px solid #f3edef; color:#333; }
+  .cd-panel { background:#f8f3f5; border:1px solid #e3d3da; border-radius:10px; padding:4px 14px 6px; margin-top:6px; }
+  .cd-bel { display:flex; gap:11px; padding:9px 0; border-bottom:1px solid #eee0e7; font-size:13.5px; line-height:1.55; color:#333; }
+  .cd-bel:last-child { border-bottom:0; }
+  .cd-bel .dot { flex:0 0 auto; width:7px; height:7px; border-radius:50%; background:var(--plum); margin-top:7px; box-shadow:0 0 0 3px #efdee7; }
   .cd-line:last-child { border-bottom:none; }
   .cd-yv { margin-top:20px; border-top:2px solid var(--plum); padding-top:12px; }
   .cd-yv h3 { font-size:10.5px; letter-spacing:2.5px; color:var(--plum); margin:0; font-weight:600; }
@@ -609,7 +613,7 @@
     box.style.display = "block";
     const st = await sb.from("specimen_steps").select("*").eq("specimen_id", id).order("step_date", { ascending: true, nullsFirst: false });
     const steps = st.error ? [] : (st.data || []);
-    const el = (k, v) => v ? "<div class='cd-line'><b>" + k + "</b> - " + esc(v) + "</div>" : "";
+    const el = (k, v) => v ? "<div class='cd-bel'><span class='dot'></span><div><b>" + k + "</b> - " + esc(v) + "</div></div>" : "";
     const stepLine = stp => {
       const d = stp.step_date ? new Date(stp.step_date + "T12:00:00") : null;
       const dl = !d ? "" : (stp.date_precision === "exact" ? d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : d.toLocaleDateString("en-US", { month: "short", year: "numeric" }));
@@ -625,8 +629,8 @@
       "<div class='cd-dcamp'>" + esc(sp.campaign_name) + " \u00B7 " + esc(fmtDate(sp)) + "</div>" +
       (sp.standing === "draft" ? "<span class='cd-dtag'>DRAFT - NOT VERIFIED</span>" : "<span class='cd-dtag ok'>VERIFIED</span>") +
       " <span class='cd-scope" + (inMyLanes(sp) ? " lane" : "") + "'>" + (inMyLanes(sp) ? "IN YOUR LANES" : "REFERENCE") + "</span>" +
-      "<div class='cd-sec'><h3>THE ELEMENTS</h3>" +
-        el("Setting", sp.elements_setting) + el("Casting", sp.elements_casting) + el("Product's role", sp.elements_product_role) + el("Execution", sp.elements_mechanic) + "</div>" +
+      "<div class='cd-sec'><h3>THE ELEMENTS</h3><div class='cd-panel'>" +
+        el("Setting", sp.elements_setting) + el("Casting", sp.elements_casting) + el("Product's role", sp.elements_product_role) + el("Execution", sp.elements_mechanic) + "</div></div>" +
       "<div class='cd-sec'><h3>THE ROLLOUT</h3>" + (steps.length ? steps.map(stepLine).join("") : "<div class='cd-line'>No steps on record yet - steps join this record as each is checked.</div>") + "</div>" +
       (sp.credits ? "<div class='cd-sec'><h3>CREDITS</h3><div class='cd-line'>" + esc(sp.credits) + "</div></div>" : "") +
       (sp.source_label || sp.source_url ? "<div class='cd-sec'><h3>SOURCES</h3><div class='cd-line'>" + esc(sp.source_label || "") +
