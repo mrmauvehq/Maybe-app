@@ -281,7 +281,7 @@
     <div class="card">
       <div class="cd-kick">CREATIVE DESK</div>
       <div class="cd-h1">Campaign Genres</div>
-      <div class="cd-deck">Genres by mechanic - how each is staged in film and stills, sequenced, and rolled out across social. Dated specimens for every genre, and your version of each.</div>
+      <div class="cd-deck">Genres by execution - how each is staged in film and stills, sequenced, and rolled out across social. Dated campaigns for every genre, and your version of each.</div>
       <div class="cd-count" id="deskCount"></div>
       <div id="deskHero"></div>
       <div id="deskShelf">
@@ -620,7 +620,7 @@
       (sp.standing === "draft" ? "<span class='cd-dtag'>DRAFT - NOT VERIFIED</span>" : "<span class='cd-dtag ok'>VERIFIED</span>") +
       " <span class='cd-scope" + (inMyLanes(sp) ? " lane" : "") + "'>" + (inMyLanes(sp) ? "IN YOUR LANES" : "REFERENCE") + "</span>" +
       "<div class='cd-sec'><h3>THE ELEMENTS</h3>" +
-        el("Setting", sp.elements_setting) + el("Casting", sp.elements_casting) + el("Product's role", sp.elements_product_role) + el("Mechanic", sp.elements_mechanic) + "</div>" +
+        el("Setting", sp.elements_setting) + el("Casting", sp.elements_casting) + el("Product's role", sp.elements_product_role) + el("Execution", sp.elements_mechanic) + "</div>" +
       "<div class='cd-sec'><h3>THE ROLLOUT</h3>" + (steps.length ? steps.map(stepLine).join("") : "<div class='cd-line'>No steps on record yet - steps join this record as each is checked.</div>") + "</div>" +
       (sp.credits ? "<div class='cd-sec'><h3>CREDITS</h3><div class='cd-line'>" + esc(sp.credits) + "</div></div>" : "") +
       (sp.source_label || sp.source_url ? "<div class='cd-sec'><h3>SOURCES</h3><div class='cd-line'>" + esc(sp.source_label || "") +
