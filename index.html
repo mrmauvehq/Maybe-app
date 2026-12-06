@@ -476,16 +476,10 @@
     if (sp.date_precision === "season") return sp.event_date;
     return d.toLocaleDateString("en-US", { month: "short", year: "numeric" });
   }
-  function embedUrl(u) {
-    if (!u) return "";
-    const m = String(u).match(/instagram\.com\/(reel|p)\/([A-Za-z0-9_-]+)/);
-    return m ? "https://www.instagram.com/" + m[1] + "/" + m[2] + "/embed" : "";
-  }
   function playInto(el, sp) {
-    const eu = embedUrl(sp.visual_url);
-    if (!eu) { if (sp.visual_url) window.open(sp.visual_url, "_blank"); return; }
-    el.innerHTML = "<iframe src='" + eu + "' allowfullscreen scrolling='no' allow='autoplay; encrypted-media' style='width:100%;aspect-ratio:900/571;border:0;display:block;background:#000'></iframe>" +
-      "<div style='padding:6px 2px 0;font-size:12px;font-style:italic;color:#6f5f66'>Playing from the house's own account. <a href='" + esc(sp.visual_url) + "' target='_blank' rel='noopener'>Open on Instagram</a></div>";
+    if (!sp.embed_url) { if (sp.visual_url) window.open(sp.visual_url, "_blank"); return; }
+    el.innerHTML = "<iframe src='" + esc(sp.embed_url) + "' allowfullscreen allow='autoplay; encrypted-media; picture-in-picture' style='width:100%;aspect-ratio:16/9;border:0;display:block;background:#000'></iframe>" +
+      "<div style='padding:6px 2px 0;font-size:12px;font-style:italic;color:#6f5f66'>Playing from the house's own channel." + (sp.visual_url ? " <a href='" + esc(sp.visual_url) + "' target='_blank' rel='noopener'>Watch on Instagram</a>" : "") + "</div>";
     el.style.cursor = "default";
   }
   function renderHero() {
