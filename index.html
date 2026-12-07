@@ -147,6 +147,7 @@
   .cd-actname { font-family:Georgia, "Times New Roman", serif; font-size:24px; font-weight:700; color:#14100f; display:block; }
   .cd-actmeta { display:block; font-size:10.5px; letter-spacing:1.6px; color:#8a7d82; margin-top:4px; }
   .cd-actchev { flex:0 0 auto; color:var(--plum); font-size:16px; padding-top:7px; }
+  .cd-acttag { font-size:10px; letter-spacing:.12em; font-weight:700; color:var(--plum); border:1px solid var(--line); padding:1px 5px; border-radius:3px; margin-right:6px; white-space:nowrap; vertical-align:1px; }
   .cd-bel { display:flex; gap:11px; padding:9px 0; border-bottom:1px solid #eee0e7; font-size:13.5px; line-height:1.55; color:#333; }
   .cd-bel:last-child { border-bottom:0; }
   .cd-bel .dot { flex:0 0 auto; width:7px; height:7px; border-radius:50%; background:var(--plum); margin-top:7px; box-shadow:0 0 0 3px #efdee7; }
@@ -635,30 +636,31 @@
     $("deskShelf").style.display = "none";
     $("deskCover").style.display = "none";
     box.style.display = "block";
-    const st = await sb.from("specimen_steps").select("*").eq("specimen_id", id).order("step_date", { ascending: true, nullsFirst: false });
+    const st = await sb.from("specimen_steps").select("*").eq("specimen_id", id).order("step_date", { ascending: true, nullsFirst: false }).order("created_at", { ascending: true });
     const steps = st.error ? [] : (st.data || []);
     const el = (k, v) => v ? "<div class='cd-bel'><span class='dot'></span><div><b>" + k + "</b> - " + esc(v) + "</div></div>" : "";
     const dateLabel = stp => {
       const d = stp.step_date ? new Date(stp.step_date + "T12:00:00") : null;
       return !d ? "" : (stp.date_precision === "exact" ? d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : d.toLocaleDateString("en-US", { month: "short", year: "numeric" }));
     };
-    const stepLine = (stp, withDate) => {
+    const stepLine = (stp, withDate, withAct) => {
       const dl = withDate === false ? "" : dateLabel(stp);
+      const atag = withAct && stp.act ? "<span class='cd-acttag'>" + esc(stp.act.toUpperCase()) + "</span> " : "";
       const media = !stp.embed_url ? "" : (stp.embed_url.indexOf("instagram.com") >= 0
         ? "<div class='cd-stepvid' style='aspect-ratio:" + esc(stp.embed_ratio || "9/16") + "'><iframe src='" + esc(stp.embed_url) + "' loading='lazy' scrolling='no' style='position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none'></iframe><a href='" + esc(stp.source_url || stp.embed_url) + "' target='_blank' rel='noopener' style='position:absolute;inset:0;z-index:2'></a></div>"
         : (stp.embed_url.indexOf("/embed/") >= 0
         ? "<div class='cd-stepvid' style='aspect-ratio:" + esc(stp.embed_ratio || "16/9") + "' data-stepplay='" + esc(stp.embed_url) + "' data-stepratio='" + esc(stp.embed_ratio || "16/9") + "'><img src='" + esc(stp.frame_url || "") + "' alt=''><span class='play'><span>&#9654;</span></span></div>"
         : "<a class='cd-stepvid' style='aspect-ratio:" + esc(stp.embed_ratio || "16/9") + "' href='" + esc(stp.embed_url) + "' target='_blank' rel='noopener'><img src='" + esc(stp.frame_url || "") + "' alt=''><span class='play'><span>&#9654;</span></span></a>"));
-      return "<div class='cd-line'>" + (dl ? "<b>" + dl + "</b> - " : "") + esc(stp.description) +
+      return "<div class='cd-line'>" + (dl ? "<b>" + dl + "</b> - " : "") + atag + esc(stp.description) +
         (stp.source_url ? " <a href='" + esc(stp.source_url) + "' target='_blank' rel='noopener'>Source</a>" : "") + media + "</div>";
     };
-    const stepsGrouped = list => {
+    const stepsGrouped = (list, withAct) => {
       let last = null;
       return list.map(s => {
         const dl = dateLabel(s);
         const head = dl && dl !== last ? "<div class='cd-date'>" + esc(dl.toUpperCase()) + "</div>" : "";
         if (dl) last = dl;
-        return head + stepLine(s, false);
+        return head + stepLine(s, false, withAct);
       }).join("");
     };
     const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -678,11 +680,17 @@
       steps.forEach(s => { if (s.act && s.created_at) { if (!actFirst[s.act] || s.created_at < actFirst[s.act]) actFirst[s.act] = s.created_at; } });
       order.sort((a, b) => (actFirst[a] || "").localeCompare(actFirst[b] || ""));
       const loose = steps.filter(s => !s.act);
+      const spans = order.map(a => { const ds = byAct[a].filter(s => s.step_date).map(s => s.step_date).sort(); return { from: ds[0], to: ds[ds.length - 1] }; });
+      const interleaved = spans.some((s1, i) => spans.some((s2, j) => i !== j && s2.from > s1.from && s2.from < s1.to));
+      if (interleaved) {
+        rolloutHtml = stepsGrouped(steps, true);
+      } else {
       rolloutHtml = order.map((a, i) => {
         const ss = byAct[a];
         return "<button class='cd-acthead' data-act='" + i + "'><span><span class='cd-actname'>" + esc(a) + "</span><span class='cd-actmeta'>" + dRange(ss) + " \u00B7 " + ss.length + (ss.length === 1 ? " ENTRY" : " ENTRIES") + "</span></span><span class='cd-actchev' id='cdActChev" + i + "'>\u25B4</span></button>" +
           "<div id='cdActBody" + i + "'>" + stepsGrouped(ss) + "</div>";
       }).join("") + (loose.length ? stepsGrouped(loose) : "");
+      }
     } else {
       rolloutHtml = stepsGrouped(steps.slice(0, 5)) + (steps.length > 5 ? "<div id='cdMoreSteps' style='display:none'>" + stepsGrouped(steps.slice(5)) + "</div><button class='cd-morebtn' id='cdStepsBtn'>Show all " + steps.length + " steps \u25BE</button>" : "");
     }
