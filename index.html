@@ -1226,6 +1226,18 @@
     let leadSpec = null;
     const lm = text.match(/\[\[lead-sheet:\s*([^\]]+?)\s*\]\]/i);
     if (lm) { leadSpec = parseLeadSpec(lm[1]); if (leadSpec) displayText = text.replace(lm[0], "").trim(); }
+    // Creative Desk pointer (Dec 7, 2026): a [[desk: genre=...;
+    // specimen=...]] marker (Concierge v141 - the answer pointed
+    // at a campaign whose rollout and playbook live on the desk)
+    // is stripped from the text and becomes a button under the
+    // answer that opens that campaign on the Creative Desk.
+    let deskRef = null;
+    const dkm = displayText.match(/\[\[desk:\s*([^\]]+?)\s*\]\]/i);
+    if (dkm) {
+      const dg = /genre=([0-9a-f-]{36})/i.exec(dkm[1]);
+      const ds = /specimen=([0-9a-f-]{36})/i.exec(dkm[1]);
+      if (dg) { deskRef = { genreId: dg[1], specimenId: ds ? ds[1] : null }; displayText = displayText.replace(dkm[0], "").trim(); }
+    }
     let html = cardHtml + mdHtml(boldLead(displayText));
     const m = displayText.match(/https:\/\/drive\.google\.com\/file\/d\/[A-Za-z0-9_-]+[^\s<]*/);
     if (m) {
@@ -1265,6 +1277,14 @@
           note.after(up);
         }
       })();
+    }
+    if (deskRef) {
+      const db = document.createElement("button");
+      db.className = "pdfbtn"; db.textContent = "Open on the Creative Desk";
+      db.title = "The campaign's rollout and its playbook live on the Creative Desk";
+      db.onclick = () => { deskRestore = { genreId: deskRef.genreId, specimenId: deskRef.specimenId }; showPage("desk"); };
+      el.appendChild(document.createElement("br"));
+      el.appendChild(db);
     }
     el._ansText = displayText;
     el._ansActions = !opts.noCopy;
