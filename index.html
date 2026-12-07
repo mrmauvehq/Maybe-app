@@ -370,6 +370,9 @@
       addMsg("bot", "Welcome to Mauve. I'm the Concierge - the house's memory, its eyes on the market, and a partner at your desk, from invoices to campaigns. Ask, and I'll pull it.");
       checkMailbox();
     }
+    const v = readView();
+    if (v.page === "frontrow") showPage("frontrow");
+    else if (v.page === "desk") { deskRestore = { genreId: v.genreId || null, specimenId: v.specimenId || null }; showPage("desk"); }
   }
 
   $("signIn").onclick = async () => {
@@ -379,7 +382,7 @@
     if (error) { $("err").textContent = error.message; return; }
     showDesk();
   };
-  $("signOut").onclick = async () => { await sb.auth.signOut(); location.reload(); };
+  $("signOut").onclick = async () => { try { sessionStorage.removeItem("mauveView"); } catch (e) {} await sb.auth.signOut(); location.reload(); };
 
   // Front Row feed (Dec 2, 2026): primary documents from clean_feed,
   // newest first, hexagon in the next mauve shade beside each title -
@@ -449,7 +452,17 @@
     $("dropUrl").value = "";
     loadWire();
   };
+  const VIEW_KEY = "mauveView";
+  let deskRestore = null;
+  function saveView(patch) {
+    let v = {};
+    try { v = JSON.parse(sessionStorage.getItem(VIEW_KEY) || "{}"); } catch (e) {}
+    Object.assign(v, patch);
+    try { sessionStorage.setItem(VIEW_KEY, JSON.stringify(v)); } catch (e) {}
+  }
+  function readView() { try { return JSON.parse(sessionStorage.getItem(VIEW_KEY) || "{}"); } catch (e) { return {}; } }
   function showPage(which) {
+    saveView({ page: which });
     const fr = which === "frontrow";
     const dk = which === "desk";
     $("pageConcierge").style.display = (!fr && !dk) ? "block" : "none";
@@ -550,6 +563,11 @@
     deskSpecimens = (sp.data || []).filter(sp => sp.standing === "verified");
     renderHero();
     renderShelf();
+    if (deskRestore) {
+      const r = deskRestore; deskRestore = null;
+      if (r.specimenId && deskSpecimens.some(x => x.specimen_id === r.specimenId)) openSpecimen(r.specimenId);
+      else if (r.genreId && deskGenres.some(x => x.genre_id === r.genreId)) { deskOpenId = r.genreId; renderShelf(); }
+    }
   }
   function renderShelf() {
     const list = $("genreList");
@@ -604,6 +622,7 @@
     list.querySelectorAll("[data-genre]").forEach(el => el.addEventListener("click", () => {
       const id = el.getAttribute("data-genre");
       deskOpenId = deskOpenId === id ? null : id;
+      saveView({ genreId: deskOpenId, specimenId: null });
       renderShelf();
     }));
     list.querySelectorAll("[data-spec]").forEach(el => el.addEventListener("click", e => { e.stopPropagation(); openSpecimen(el.getAttribute("data-spec")); }));
@@ -620,6 +639,7 @@
   async function openSpecimen(id) {
     const sp = deskSpecimens.find(x => x.specimen_id === id);
     if (!sp) return;
+    saveView({ page: "desk", genreId: sp.genre_id, specimenId: id });
     const g = deskGenres.find(x => x.genre_id === sp.genre_id) || {};
     let brandLines = [], brandName = "";
     try {
@@ -720,7 +740,7 @@
       el.innerHTML = "<iframe src='" + eu + (eu.indexOf("?") >= 0 ? "&" : "?") + "autoplay=1&rel=0' allowfullscreen allow='autoplay; encrypted-media; picture-in-picture' style='width:100%;height:100%;border:0;display:block;background:#000'></iframe>";
       el.style.cursor = "default";
     }));
-    const back = () => { box.style.display = "none"; $("deskShelf").style.display = "block"; $("deskCover").style.display = "block"; };
+    const back = () => { saveView({ specimenId: null }); box.style.display = "none"; $("deskShelf").style.display = "block"; $("deskCover").style.display = "block"; };
     box.querySelectorAll("[data-act]").forEach(h => h.addEventListener("click", () => {
       const i = h.getAttribute("data-act"); const b = $("cdActBody" + i); const c = $("cdActChev" + i);
       if (!b) return;
