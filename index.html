@@ -136,6 +136,9 @@
   .cd-line { font-size:13.5px; line-height:1.55; padding:7px 0; border-bottom:1px solid #f3edef; color:#333; }
   .cd-panel { background:#f8f3f5; border:1px solid #e3d3da; border-radius:10px; padding:4px 14px 6px; margin-top:6px; }
   .cd-morebtn { width:100%; margin-top:12px; background:var(--plum); color:#fff; border:none; border-radius:9px; font-size:13px; font-weight:600; padding:11px; cursor:pointer; }
+  .cd-acthead { width:100%; background:none; border:none; border-top:1px solid var(--line); padding:13px 0 3px; text-align:left; cursor:pointer; }
+  .cd-actname { font-family:Georgia, "Times New Roman", serif; font-size:19px; font-weight:700; color:#14100f; display:block; }
+  .cd-actmeta { display:block; font-size:10.5px; letter-spacing:1.4px; color:#7a6a70; margin-top:3px; }
   .cd-bel { display:flex; gap:11px; padding:9px 0; border-bottom:1px solid #eee0e7; font-size:13.5px; line-height:1.55; color:#333; }
   .cd-bel:last-child { border-bottom:0; }
   .cd-bel .dot { flex:0 0 auto; width:7px; height:7px; border-radius:50%; background:var(--plum); margin-top:7px; box-shadow:0 0 0 3px #efdee7; }
@@ -627,6 +630,28 @@
       return "<div class='cd-line'>" + (dl ? "<b>" + dl + "</b> - " : "") + esc(stp.description) +
         (stp.source_url ? " <a href='" + esc(stp.source_url) + "' target='_blank' rel='noopener'>Source</a>" : "") + media + "</div>";
     };
+    const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const dRange = ss => {
+      const ds = ss.filter(s => s.step_date).map(s => s.step_date).sort();
+      if (!ds.length) return "";
+      const p = x => { const a = x.split("-"); return MON[+a[1] - 1] + " " + (+a[2]); };
+      return ds[0] === ds[ds.length - 1] ? p(ds[0]) : p(ds[0]) + " - " + p(ds[ds.length - 1]);
+    };
+    let rolloutHtml;
+    if (!steps.length) {
+      rolloutHtml = "<div class='cd-line'>No steps on record yet - steps join this record as each is checked.</div>";
+    } else if (steps.some(s => s.act)) {
+      const order = []; const byAct = {};
+      steps.forEach(s => { if (s.act) { if (!byAct[s.act]) { byAct[s.act] = []; order.push(s.act); } byAct[s.act].push(s); } });
+      const loose = steps.filter(s => !s.act);
+      rolloutHtml = order.map((a, i) => {
+        const ss = byAct[a];
+        return "<button class='cd-acthead' data-act='" + i + "'><span class='cd-actname'>" + esc(a) + "</span><span class='cd-actmeta'>" + dRange(ss) + " \u00B7 " + ss.length + (ss.length === 1 ? " ENTRY" : " ENTRIES") + " <span id='cdActChev" + i + "'>" + (i === 0 ? "\u25B4" : "\u25BE") + "</span></span></button>" +
+          "<div id='cdActBody" + i + "'" + (i === 0 ? "" : " style='display:none'") + ">" + ss.map(stepLine).join("") + "</div>";
+      }).join("") + (loose.length ? loose.map(stepLine).join("") : "");
+    } else {
+      rolloutHtml = steps.slice(0, 5).map(stepLine).join("") + (steps.length > 5 ? "<div id='cdMoreSteps' style='display:none'>" + steps.slice(5).map(stepLine).join("") + "</div><button class='cd-morebtn' id='cdStepsBtn'>Show all " + steps.length + " steps \u25BE</button>" : "");
+    }
     box.innerHTML =
       "<div class='cd-pgenre'>" + esc(g.name || "") + "</div>" +
       "<button class='cd-back' id='deskBack1'>\u2190 All campaigns in this genre</button>" +
@@ -636,7 +661,7 @@
       " <span class='cd-scope" + (inMyLanes(sp) ? " lane" : "") + "'>" + (inMyLanes(sp) ? "IN YOUR LANES" : "REFERENCE") + "</span>" +
       "<div class='cd-sec'><h3>THE ELEMENTS</h3><div class='cd-panel'>" +
         el("Setting", sp.elements_setting) + el("Casting", sp.elements_casting) + el("Product's role", sp.elements_product_role) + el("Execution", sp.elements_mechanic) + "</div></div>" +
-      "<div class='cd-sec'><h3>THE ROLLOUT</h3>" + (steps.length ? steps.slice(0, 5).map(stepLine).join("") + (steps.length > 5 ? "<div id='cdMoreSteps' style='display:none'>" + steps.slice(5).map(stepLine).join("") + "</div><button class='cd-morebtn' id='cdStepsBtn'>Show all " + steps.length + " steps \u25BE</button>" : "") : "<div class='cd-line'>No steps on record yet - steps join this record as each is checked.</div>") + "</div>" +
+      "<div class='cd-sec'><h3>THE ROLLOUT</h3>" + rolloutHtml + "</div>" +
       (sp.credits ? "<div class='cd-sec'><h3>CREDITS</h3><div class='cd-line'>" + esc(sp.credits) + "</div></div>" : "") +
       (sp.source_label || sp.source_url ? "<div class='cd-sec'><h3>SOURCES</h3><div class='cd-line'>" + esc(sp.source_label || "") +
         (sp.source_url ? " <a href='" + esc(sp.source_url) + "' target='_blank' rel='noopener'>Source</a>" : "") + "</div></div>" : "") +
@@ -649,6 +674,11 @@
       el.style.cursor = "default";
     }));
     const back = () => { box.style.display = "none"; $("deskShelf").style.display = "block"; $("deskCover").style.display = "block"; };
+    box.querySelectorAll("[data-act]").forEach(h => h.addEventListener("click", () => {
+      const i = h.getAttribute("data-act"); const b = $("cdActBody" + i); const c = $("cdActChev" + i);
+      if (!b) return;
+      const open = b.style.display !== "none"; b.style.display = open ? "none" : "block"; if (c) c.textContent = open ? "\u25BE" : "\u25B4";
+    }));
     const sb2 = $("cdStepsBtn");
     if (sb2) sb2.addEventListener("click", () => { const m = $("cdMoreSteps"); const open = m.style.display !== "none"; m.style.display = open ? "none" : "block"; sb2.innerHTML = open ? "Show all " + steps.length + " steps \u25BE" : "Show fewer steps \u25B4"; });
     $("deskBack1").addEventListener("click", back);
