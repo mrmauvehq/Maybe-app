@@ -644,9 +644,11 @@
     };
     const stepLine = (stp, withDate) => {
       const dl = withDate === false ? "" : dateLabel(stp);
-      const media = !stp.embed_url ? "" : (stp.embed_url.indexOf("/embed/") >= 0
+      const media = !stp.embed_url ? "" : (stp.embed_url.indexOf("instagram.com") >= 0
+        ? "<div class='cd-stepvid' style='aspect-ratio:" + esc(stp.embed_ratio || "9/16") + "'><iframe src='" + esc(stp.embed_url) + "' loading='lazy' scrolling='no' style='position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none'></iframe><a href='" + esc(stp.source_url || stp.embed_url) + "' target='_blank' rel='noopener' style='position:absolute;inset:0;z-index:2'></a></div>"
+        : (stp.embed_url.indexOf("/embed/") >= 0
         ? "<div class='cd-stepvid' style='aspect-ratio:" + esc(stp.embed_ratio || "16/9") + "' data-stepplay='" + esc(stp.embed_url) + "' data-stepratio='" + esc(stp.embed_ratio || "16/9") + "'><img src='" + esc(stp.frame_url || "") + "' alt=''><span class='play'><span>&#9654;</span></span></div>"
-        : "<a class='cd-stepvid' style='aspect-ratio:" + esc(stp.embed_ratio || "16/9") + "' href='" + esc(stp.embed_url) + "' target='_blank' rel='noopener'><img src='" + esc(stp.frame_url || "") + "' alt=''><span class='play'><span>&#9654;</span></span></a>");
+        : "<a class='cd-stepvid' style='aspect-ratio:" + esc(stp.embed_ratio || "16/9") + "' href='" + esc(stp.embed_url) + "' target='_blank' rel='noopener'><img src='" + esc(stp.frame_url || "") + "' alt=''><span class='play'><span>&#9654;</span></span></a>"));
       return "<div class='cd-line'>" + (dl ? "<b>" + dl + "</b> - " : "") + esc(stp.description) +
         (stp.source_url ? " <a href='" + esc(stp.source_url) + "' target='_blank' rel='noopener'>Source</a>" : "") + media + "</div>";
     };
