@@ -674,6 +674,9 @@
     } else if (steps.some(s => s.act)) {
       const order = []; const byAct = {};
       steps.forEach(s => { if (s.act) { if (!byAct[s.act]) { byAct[s.act] = []; order.push(s.act); } byAct[s.act].push(s); } });
+      const actFirst = {};
+      steps.forEach(s => { if (s.act && s.created_at) { if (!actFirst[s.act] || s.created_at < actFirst[s.act]) actFirst[s.act] = s.created_at; } });
+      order.sort((a, b) => (actFirst[a] || "").localeCompare(actFirst[b] || ""));
       const loose = steps.filter(s => !s.act);
       rolloutHtml = order.map((a, i) => {
         const ss = byAct[a];
