@@ -648,8 +648,8 @@
       const loose = steps.filter(s => !s.act);
       rolloutHtml = order.map((a, i) => {
         const ss = byAct[a];
-        return "<button class='cd-acthead' data-act='" + i + "'><span><span class='cd-actname'>" + esc(a) + "</span><span class='cd-actmeta'>" + dRange(ss) + " \u00B7 " + ss.length + (ss.length === 1 ? " ENTRY" : " ENTRIES") + "</span></span><span class='cd-actchev' id='cdActChev" + i + "'>" + (i === 0 ? "\u25B4" : "\u25BE") + "</span></button>" +
-          "<div id='cdActBody" + i + "'" + (i === 0 ? "" : " style='display:none'") + ">" + ss.map(stepLine).join("") + "</div>";
+        return "<button class='cd-acthead' data-act='" + i + "'><span><span class='cd-actname'>" + esc(a) + "</span><span class='cd-actmeta'>" + dRange(ss) + " \u00B7 " + ss.length + (ss.length === 1 ? " ENTRY" : " ENTRIES") + "</span></span><span class='cd-actchev' id='cdActChev" + i + "'>\u25B4</span></button>" +
+          "<div id='cdActBody" + i + "'>" + ss.map(stepLine).join("") + "</div>";
       }).join("") + (loose.length ? loose.map(stepLine).join("") : "");
     } else {
       rolloutHtml = steps.slice(0, 5).map(stepLine).join("") + (steps.length > 5 ? "<div id='cdMoreSteps' style='display:none'>" + steps.slice(5).map(stepLine).join("") + "</div><button class='cd-morebtn' id='cdStepsBtn'>Show all " + steps.length + " steps \u25BE</button>" : "");
