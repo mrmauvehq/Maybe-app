@@ -240,7 +240,10 @@
 
     <div id="pageConcierge">
     <div class="card">
-      <h2>The Concierge</h2>
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <h2 style="margin:0">The Concierge</h2>
+        <button id="newConvo" style="background:#fff;border:1px solid var(--line);color:var(--plum);border-radius:999px;padding:5px 13px;font-size:12px;font-weight:600;cursor:pointer;width:auto">New conversation</button>
+      </div>
       <div class="chatlog" id="chatLog"></div>
       <div class="chip" id="attChip"><span id="attName"></span><button id="attClear" title="Remove attachment">x</button></div>
       <div class="chatrow">
@@ -352,21 +355,8 @@
     $("loginView").style.display = "none";
     if (!greeted) {
       greeted = true;
-      let restored = false;
-      try {
-        const saved = JSON.parse(localStorage.getItem(THREAD_KEY) || "[]");
-        if (saved.length) {
-          restored = true;
-          for (const h of saved) {
-            chatHistory.push(h);
-            if (h.role === "user") addMsg("me", h.text);
-            else { const el = addMsg("bot", ""); renderBot(el, h.text, {}); }
-          }
-        }
-      } catch (e) {}
-      if (!restored) {
-        addMsg("bot", "Welcome to Mauve. I'm the Concierge - the house's memory, its eyes on the market, and a partner at your desk, from invoices to campaigns. Ask, and I'll pull it.");
-      }
+      try { localStorage.removeItem(THREAD_KEY); } catch (e) {}
+      addMsg("bot", "Welcome to Mauve. I'm the Concierge - the house's memory, its eyes on the market, and a partner at your desk, from invoices to campaigns. Ask, and I'll pull it.");
       checkMailbox();
     }
   }
@@ -471,6 +461,13 @@
       loadDesk();
     }
   }
+  $("newConvo").onclick = () => {
+    if (activeSendId) return;
+    chatHistory.length = 0;
+    $("chatLog").innerHTML = "";
+    try { localStorage.removeItem(THREAD_KEY); } catch (e) {}
+    addMsg("bot", "Welcome to Mauve. I'm the Concierge - the house's memory, its eyes on the market, and a partner at your desk, from invoices to campaigns. Ask, and I'll pull it.");
+  };
   $("tabConcierge").onclick = () => showPage("concierge");
   $("tabFrontRow").onclick = () => showPage("frontrow");
   $("tabDesk").onclick = () => showPage("desk");
