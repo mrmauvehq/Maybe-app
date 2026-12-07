@@ -135,6 +135,7 @@
   .cd-sec h3 { font-size:10.5px; letter-spacing:2.5px; color:var(--plum); margin:0 0 4px; font-weight:600; }
   .cd-line { font-size:13.5px; line-height:1.55; padding:7px 0; border-bottom:1px solid #f3edef; color:#333; }
   .cd-panel { background:#f8f3f5; border:1px solid #e3d3da; border-radius:10px; padding:4px 14px 6px; margin-top:6px; }
+  .cd-morebtn { background:none; border:none; color:var(--plum); font-size:12.5px; font-weight:600; letter-spacing:.4px; cursor:pointer; padding:10px 0 2px; width:auto; }
   .cd-bel { display:flex; gap:11px; padding:9px 0; border-bottom:1px solid #eee0e7; font-size:13.5px; line-height:1.55; color:#333; }
   .cd-bel:last-child { border-bottom:0; }
   .cd-bel .dot { flex:0 0 auto; width:7px; height:7px; border-radius:50%; background:var(--plum); margin-top:7px; box-shadow:0 0 0 3px #efdee7; }
@@ -638,7 +639,7 @@
       " <span class='cd-scope" + (inMyLanes(sp) ? " lane" : "") + "'>" + (inMyLanes(sp) ? "IN YOUR LANES" : "REFERENCE") + "</span>" +
       "<div class='cd-sec'><h3>THE ELEMENTS</h3><div class='cd-panel'>" +
         el("Setting", sp.elements_setting) + el("Casting", sp.elements_casting) + el("Product's role", sp.elements_product_role) + el("Execution", sp.elements_mechanic) + "</div></div>" +
-      "<div class='cd-sec'><h3>THE ROLLOUT</h3>" + (steps.length ? steps.map(stepLine).join("") : "<div class='cd-line'>No steps on record yet - steps join this record as each is checked.</div>") + "</div>" +
+      "<div class='cd-sec'><h3>THE ROLLOUT</h3>" + (steps.length ? steps.slice(0, 5).map(stepLine).join("") + (steps.length > 5 ? "<div id='cdMoreSteps' style='display:none'>" + steps.slice(5).map(stepLine).join("") + "</div><button class='cd-morebtn' id='cdStepsBtn'>Show all " + steps.length + " steps \u25BE</button>" : "") : "<div class='cd-line'>No steps on record yet - steps join this record as each is checked.</div>") + "</div>" +
       (sp.credits ? "<div class='cd-sec'><h3>CREDITS</h3><div class='cd-line'>" + esc(sp.credits) + "</div></div>" : "") +
       (sp.source_label || sp.source_url ? "<div class='cd-sec'><h3>SOURCES</h3><div class='cd-line'>" + esc(sp.source_label || "") +
         (sp.source_url ? " <a href='" + esc(sp.source_url) + "' target='_blank' rel='noopener'>Source</a>" : "") + "</div></div>" : "") +
@@ -651,6 +652,8 @@
       el.style.cursor = "default";
     }));
     const back = () => { box.style.display = "none"; $("deskShelf").style.display = "block"; $("deskCover").style.display = "block"; };
+    const sb2 = $("cdStepsBtn");
+    if (sb2) sb2.addEventListener("click", () => { const m = $("cdMoreSteps"); const open = m.style.display !== "none"; m.style.display = open ? "none" : "block"; sb2.innerHTML = open ? "Show all " + steps.length + " steps \u25BE" : "Show fewer steps \u25B4"; });
     $("deskBack1").addEventListener("click", back);
     $("deskBack2").addEventListener("click", back);
   }
