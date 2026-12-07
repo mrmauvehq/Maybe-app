@@ -144,6 +144,7 @@
   .cd-yvtitle { font-size:16px; font-weight:700; margin-top:5px; }
   .cd-kick { font-family:"Helvetica Neue", Arial, sans-serif; font-size:10.5px; font-weight:700; letter-spacing:3.2px; color:var(--plum); }
   .cd-h1 { font-family:Georgia, "Times New Roman", serif; font-size:34px; font-weight:400; line-height:1.05; color:var(--ink); margin-top:8px; }
+  .cd-ghead { font-family:Georgia, "Times New Roman", serif; font-size:31px; font-weight:700; line-height:1.12; color:#14100f; margin:2px 0 8px; }
   .cd-deck { font-family:Georgia, "Times New Roman", serif; font-style:italic; font-size:15.5px; line-height:1.45; color:#3d3238; margin-top:9px; }
   .cd-count { font-family:"Helvetica Neue", Arial, sans-serif; font-size:11px; letter-spacing:1.8px; color:var(--ink); margin-top:14px; }
   .cd-count b { color:var(--plum); }
@@ -284,11 +285,13 @@
 
     <div id="pageCreativeDesk" style="display:none">
     <div class="card">
+      <div id="deskCover">
       <div class="cd-kick">CREATIVE DESK</div>
       <div class="cd-h1">Campaign Genres</div>
       <div class="cd-deck">Genres by execution - how each is staged in film and stills, sequenced, and rolled out across social. Dated campaigns for every genre, and your version of each.</div>
       <div class="cd-count" id="deskCount"></div>
       <div id="deskHero"></div>
+      </div>
       <div id="deskShelf">
         <div class="cd-controls">
           <select id="deskLane" class="cd-select">
@@ -461,6 +464,7 @@
     if (dk) {
       $("deskSpecimen").style.display = "none";
       $("deskShelf").style.display = "block";
+      $("deskCover").style.display = "block";
       window.scrollTo(0, 0);
       loadDesk();
     }
@@ -610,6 +614,7 @@
     const box = $("deskSpecimen");
     box.innerHTML = "<div class='cd-empty'>Reading the campaign...</div>";
     $("deskShelf").style.display = "none";
+    $("deskCover").style.display = "none";
     box.style.display = "block";
     const st = await sb.from("specimen_steps").select("*").eq("specimen_id", id).order("step_date", { ascending: true, nullsFirst: false });
     const steps = st.error ? [] : (st.data || []);
@@ -624,7 +629,8 @@
         (stp.source_url ? " <a href='" + esc(stp.source_url) + "' target='_blank' rel='noopener'>Source</a>" : "") + media + "</div>";
     };
     box.innerHTML =
-      "<button class='cd-back' id='deskBack1'>\u2190 " + esc(g.name || "Genre") + "</button>" +
+      "<div class='cd-ghead'>" + esc(g.name || "") + "</div>" +
+      "<button class='cd-back' id='deskBack1'>\u2190 All campaigns in this genre</button>" +
       "<div class='cd-dbrand'>" + esc(sp.brand_name.toUpperCase()) + "</div>" +
       "<div class='cd-dcamp'>" + esc(sp.campaign_name) + " \u00B7 " + esc(fmtDate(sp)) + "</div>" +
       (sp.standing === "draft" ? "<span class='cd-dtag'>DRAFT - NOT VERIFIED</span>" : "<span class='cd-dtag ok'>VERIFIED</span>") +
@@ -643,7 +649,7 @@
       el.innerHTML = "<iframe src='" + eu + (eu.indexOf("?") >= 0 ? "&" : "?") + "autoplay=1&rel=0' allowfullscreen allow='autoplay; encrypted-media; picture-in-picture' style='width:100%;height:100%;border:0;display:block;background:#000'></iframe>";
       el.style.cursor = "default";
     }));
-    const back = () => { box.style.display = "none"; $("deskShelf").style.display = "block"; };
+    const back = () => { box.style.display = "none"; $("deskShelf").style.display = "block"; $("deskCover").style.display = "block"; };
     $("deskBack1").addEventListener("click", back);
     $("deskBack2").addEventListener("click", back);
   }
