@@ -136,6 +136,7 @@
   .cd-line { font-size:13.5px; line-height:1.62; padding:7px 0; border-bottom:1px solid #f0e9ec; color:#454045; }
   .cd-line a { color:var(--plum); text-decoration:none; font-size:10.5px; letter-spacing:1.3px; text-transform:uppercase; font-weight:600; }
   .cd-date { font-size:11px; letter-spacing:1.8px; font-weight:700; color:#14100f; margin:14px 0 0; }
+  .cd-indep { font-size:11px; line-height:1.55; color:#8a7d82; margin-top:16px; }
   .cd-panel { background:#fff; border:1px solid var(--plum); border-radius:10px; padding:4px 14px 6px; margin-top:6px; }
   .cd-morebtn { width:100%; margin-top:12px; background:var(--plum); color:#fff; border:none; border-radius:9px; font-size:13px; font-weight:600; padding:11px; cursor:pointer; }
   .cd-acthead { width:100%; background:none; border:none; border-top:1px solid #14100f; padding:15px 0 5px; margin-top:14px; text-align:left; cursor:pointer; display:flex; align-items:flex-start; justify-content:space-between; gap:10px; }
@@ -682,6 +683,7 @@
         (sp.source_url ? " <a href='" + esc(sp.source_url) + "' target='_blank' rel='noopener'>Source</a>" : "") + "</div></div>" : "") +
       "<div class='cd-yv'><h3>YOUR VERSION - MAUVE ANALYSIS</h3><div class='cd-yvtitle'>" + esc((g.name || "") + ", at your scale") + "</div>" +
         el("Assets", g.playbook_assets) + el("Sequence", g.playbook_sequence) + el("Spend shape", g.playbook_spend) + "</div>" +
+      "<div class='cd-indep'>Mauve is an independent analysis desk. It is not affiliated with or endorsed by the houses it covers.</div>" +
       "<button class='cd-yvbtn' id='deskBack2'>Back to Shelf</button>";
     box.querySelectorAll("[data-stepplay]").forEach(el => el.addEventListener("click", () => {
       const eu = el.getAttribute("data-stepplay"); const rt = el.getAttribute("data-stepratio") || "16/9";
