@@ -138,6 +138,7 @@
   .cd-date { font-size:11px; letter-spacing:1.8px; font-weight:700; color:#14100f; margin:14px 0 0; }
   .cd-indep { font-size:11px; line-height:1.55; color:#8a7d82; margin-top:16px; padding-bottom:34px; }
   .cd-forbrand { font-size:10.5px; letter-spacing:2.2px; font-weight:700; color:var(--plum); border-top:1px solid var(--line); margin-top:10px; padding-top:12px; }
+  .cd-yvnote { font-size:11px; line-height:1.55; color:#8a7d82; border-top:1px solid var(--line); margin-top:10px; padding-top:10px; }
   .cd-credhead { display:flex; justify-content:space-between; align-items:center; width:100%; background:none; border:none; border-top:1px solid var(--ink); border-radius:0; padding:10px 2px 2px; font-size:11px; font-weight:700; letter-spacing:2px; color:var(--plum); cursor:pointer; text-align:left; }
   .cd-credhead .cd-chev { color:var(--plum); font-size:13px; }
   .cd-panel { background:#fff; border:1px solid var(--plum); border-radius:10px; padding:4px 14px 6px; margin-top:6px; }
@@ -695,7 +696,8 @@
         (sp.source_label || sp.source_url ? "<div class='cd-line'>" + esc(sp.source_label || "") + (sp.source_url ? " <a href='" + esc(sp.source_url) + "' target='_blank' rel='noopener'>Source</a>" : "") + "</div>" : "") + "</div></div>" : "") +
       "<div class='cd-yv'><h3>YOUR VERSION - MAUVE ANALYSIS</h3><div class='cd-yvtitle'>" + esc((g.name || "") + ", at your scale") + "</div>" +
         el("The move", g.playbook_move) + el("Assets", g.playbook_assets) + el("Sequence", g.playbook_sequence) + el("Casting & setting", g.playbook_casting) + el("Spend shape", g.playbook_spend) + el("What not to copy", g.playbook_not_copy) + el("Where it breaks", g.playbook_breaks) +
-        (brandLines.length ? "<div class='cd-forbrand'>FOR " + esc((brandName || "YOUR BRAND").toUpperCase()) + "</div>" + brandLines.map(l => el(l.label, l.text)).join("") : "") + "</div>" +
+        (brandLines.length ? "<div class='cd-forbrand'>FOR " + esc((brandName || "YOUR BRAND").toUpperCase()) + "</div>" + brandLines.map(l => el(l.label, l.text)).join("") : "") +
+        "<div class='cd-yvnote'>Mauve's judgment, drawn from the campaigns filed under this genre. It sharpens as the genre grows.</div></div>" +
       "<div class='cd-indep'>Mauve is an independent analysis desk. It is not affiliated with or endorsed by the houses it covers.</div>" +
       "<button class='cd-yvbtn' id='deskBack2'>Back to Shelf</button>";
     const credBtn = box.querySelector("[data-cred]");
