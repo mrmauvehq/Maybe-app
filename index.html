@@ -144,7 +144,7 @@
   .cd-yvtitle { font-size:16px; font-weight:700; margin-top:5px; }
   .cd-kick { font-family:"Helvetica Neue", Arial, sans-serif; font-size:10.5px; font-weight:700; letter-spacing:3.2px; color:var(--plum); }
   .cd-h1 { font-family:Georgia, "Times New Roman", serif; font-size:34px; font-weight:400; line-height:1.05; color:var(--ink); margin-top:8px; }
-  .cd-ghead { font-family:Georgia, "Times New Roman", serif; font-size:31px; font-weight:700; line-height:1.12; color:#14100f; margin:2px 0 8px; }
+  .cd-pgenre { font-family:Georgia, "Times New Roman", serif; font-size:31px; font-weight:700; line-height:1.12; color:#14100f; margin:2px 0 8px; }
   .cd-deck { font-family:Georgia, "Times New Roman", serif; font-style:italic; font-size:15.5px; line-height:1.45; color:#3d3238; margin-top:9px; }
   .cd-count { font-family:"Helvetica Neue", Arial, sans-serif; font-size:11px; letter-spacing:1.8px; color:var(--ink); margin-top:14px; }
   .cd-count b { color:var(--plum); }
@@ -154,7 +154,8 @@
   .cd-hcap { position:absolute; right:11px; bottom:9px; text-align:right; color:#fff; text-shadow:0 1px 8px rgba(0,0,0,.55); }
   .cd-hcap .b { display:block; font-family:Georgia, "Times New Roman", serif; font-size:16.5px; }
   .cd-hcap .s { display:block; font-family:Georgia, "Times New Roman", serif; font-style:italic; font-size:12px; opacity:.94; }
-  .cd-gname { font-family:Georgia, "Times New Roman", serif; font-size:18px; font-weight:400; letter-spacing:.3px; }
+  .cd-gname { font-family:Georgia, "Times New Roman", serif; font-size:18px; font-weight:400; letter-spacing:.3px; white-space:nowrap; }
+  .cd-ghead { flex-direction:column; align-items:flex-start; justify-content:center; gap:3px; }
   .cd-mech { font-family:Georgia, "Times New Roman", serif; font-size:14.5px; }
   .cd-controls { margin-top:16px; }
   .cd-select { appearance:none; -webkit-appearance:none; border:none; border-bottom:1px solid var(--ink); border-radius:0; background:transparent; font-size:12px; letter-spacing:1.2px; padding:7px 4px; }
@@ -629,7 +630,7 @@
         (stp.source_url ? " <a href='" + esc(stp.source_url) + "' target='_blank' rel='noopener'>Source</a>" : "") + media + "</div>";
     };
     box.innerHTML =
-      "<div class='cd-ghead'>" + esc(g.name || "") + "</div>" +
+      "<div class='cd-pgenre'>" + esc(g.name || "") + "</div>" +
       "<button class='cd-back' id='deskBack1'>\u2190 All campaigns in this genre</button>" +
       "<div class='cd-dbrand'>" + esc(sp.brand_name.toUpperCase()) + "</div>" +
       "<div class='cd-dcamp'>" + esc(sp.campaign_name) + " \u00B7 " + esc(fmtDate(sp)) + "</div>" +
