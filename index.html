@@ -677,9 +677,33 @@
   // is recorded only from the issuer's full results document - until
   // that lands, the coverage line says so.
   const DOORS_COVER = {
-    "Prada Group": "Rests on the group's own releases, as held in Front Row. Baseline pending - the network total is recorded from the group's full results document when it lands; the releases held carry no store table. Store locator not yet captured.",
-    "LVMH": "Rests on group documents, as held in Front Row - several items held are notice-grade only, with no body to extract from. Baseline pending - network totals are recorded from the group's full results documents when they land. No house locator baseline in v1."
+    "Prada Group": "Rests on the group's own releases, as held in Front Row. Store locator not yet captured.",
+    "LVMH": "Rests on group documents, as held in Front Row - several items held are notice-grade only, with no body to extract from. No house locator baseline in v1."
   };
+  // The baseline sentence in Coverage is read live from doors_baselines
+  // (Dec 8, 2026 fix): recorded - total, as-of date and the document it
+  // came from; pending only where no baseline row exists for the group.
+  function doorsBaseDate(iso) {
+    if (!iso) return "";
+    const d = new Date(iso + "T00:00:00");
+    return isNaN(d) ? String(iso) : d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  }
+  function doorsBaseline(rows) {
+    if (!rows || !rows.length) return null;
+    const latest = rows.map(r => r.period_end).filter(Boolean).sort().pop();
+    const cur = rows.filter(r => r.period_end === latest);
+    const total = cur.find(r => r.house === doorsGroup) || cur.slice().sort((a, b) => (b.total_doors || 0) - (a.total_doors || 0))[0];
+    const parts = cur.filter(r => r !== total && r.total_doors != null)
+      .sort((a, b) => (b.total_doors || 0) - (a.total_doors || 0));
+    return { total: total, parts: parts, periodEnd: latest };
+  }
+  function doorsBaselineCover(base) {
+    if (!base) return " Baseline pending - the network total is recorded from the group's full results document when it lands.";
+    const p = (base.total && base.total.provenance) || {};
+    const doc = [p.issuer, p.document_title].filter(Boolean).join(" - ");
+    return " Baseline recorded: " + base.total.total_doors + " doors as of " + doorsBaseDate(base.periodEnd) +
+      (doc ? ", from " + doc + (p.document_date ? " (" + doorsBaseDate(p.document_date) + ")" : "") : "") + ".";
+  }
   const DOORS_TYPE = { announced: "ANNOUNCED", hoarding: "HOARDING UP", opened: "OPENED", expanded: "EXPANDED", refit_closed: "REFIT - CLOSED", refit_reopened: "REFIT - REOPENED", relocated: "RELOCATED", seasonal_open: "SEASONAL OPEN", seasonal_close: "SEASONAL CLOSE", popup_opened: "POP-UP OPENED", popup_ended: "POP-UP ENDED", closed_exit: "CLOSED - EXIT", op_converted_direct: "OPERATION - TO DIRECT", op_converted_partner: "OPERATION - TO PARTNER" };
   let doorsGroup = "Prada Group";
   function doorsDate(m) {
@@ -696,7 +720,7 @@
     const list = $("doorsList"), counts = $("doorsCounts"), cover = $("doorsCover");
     $("doorsHousePrada").classList.toggle("on", doorsGroup === "Prada Group");
     $("doorsHouseLvmh").classList.toggle("on", doorsGroup === "LVMH");
-    cover.innerHTML = "<b>COVERAGE</b>" + esc(DOORS_COVER[doorsGroup] || "");
+    cover.innerHTML = "<b>COVERAGE</b>" + esc(DOORS_COVER[doorsGroup] || "") + " Reading the recorded baseline...";
     counts.innerHTML = "";
     list.innerHTML = "<div class='muted' style='padding-top:8px'>Reading the ledger...</div>";
     const { data: sess } = await sb.auth.getSession();
@@ -714,15 +738,21 @@
     }
     const dr = await sb.from("doors_doors").select("id, status, format")
       .eq("group_name", doorsGroup);
-    const bl = await sb.from("doors_baselines").select("total_doors, period_end")
+    const bl = await sb.from("doors_baselines").select("house, total_doors, period_end, provenance")
       .eq("group_name", doorsGroup)
-      .order("period_end", { ascending: false }).limit(1);
-    const moves = mv.data || [], doors = dr.data || [], base = (bl.data || [])[0];
+      .order("period_end", { ascending: false });
+    if (dr.error || bl.error) {
+      list.innerHTML = "<div class='muted' style='padding-top:8px'>The ledger could not be read just now - close and reopen Doors to retry.</div>";
+      return;
+    }
+    const moves = mv.data || [], doors = dr.data || [], base = doorsBaseline(bl.data || []);
+    cover.innerHTML = "<b>COVERAGE</b>" + esc((DOORS_COVER[doorsGroup] || "") + doorsBaselineCover(base));
     const conf = moves.filter(m => m.tier === "confirmed").length;
     const rep = moves.length - conf;
     let basis;
-    if (base && base.total_doors != null) {
-      basis = "Network baseline: " + base.total_doors + " doors, per the group's own results document (period ending " + base.period_end + ").";
+    if (base && base.total && base.total.total_doors != null) {
+      basis = "Network baseline: " + base.total.total_doors + " doors as of " + doorsBaseDate(base.periodEnd) + ", per the group's own results document." +
+        (base.parts.length ? " By house: " + base.parts.map(r => r.house + " " + r.total_doors).join(", ") + "." : "");
     } else if (doors.length) {
       basis = doors.length + (doors.length === 1 ? " door" : " doors") + " on the ledger - standing doors recorded from the house's own locator.";
     } else {
