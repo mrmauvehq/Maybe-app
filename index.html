@@ -6,6 +6,8 @@
 <title>Mauve</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>
   :root { --plum:#6d2e46; --ink:#14100f; --soft:#ffffff; --line:#e2dcde; }
   * { box-sizing:border-box; }
@@ -93,9 +95,10 @@
   .wirerow { display:flex; gap:10px; padding:10px 0; border-top:1px solid var(--line); align-items:flex-start; }
   .wirehead { flex:1; font-size:14.5px; line-height:1.35; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
   .hex { flex:none; width:11px; height:12px; margin-top:3px; clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%); }
-  .tabbar { display:flex; gap:6px; margin:2px 0 14px; }
-  .tabbtn { flex:1; background:#fff; color:#6b6367; border:1px solid var(--line); border-radius:9px; padding:9px 0; font-size:12.5px; font-weight:600; letter-spacing:1.6px; width:auto; }
+  .tabbar { display:flex; flex-wrap:nowrap; gap:6px; margin:2px 0 14px; position:sticky; top:0; background:#fff; z-index:1100; padding:6px 0; }
+  .tabbtn { flex:1 1 0; min-width:0; white-space:nowrap; overflow:hidden; background:#fff; color:#6b6367; border:1px solid var(--line); border-radius:9px; padding:9px 0; font-size:12.5px; font-weight:600; letter-spacing:1.6px; width:auto; }
   .tabbtn.active { background:var(--plum); color:#fff; border-color:var(--plum); }
+  .tabbtn .tb-short { display:none; }
   .cd-title { font-size:20px; font-weight:700; letter-spacing:2.5px; color:var(--ink); }
   .cd-controls { display:flex; gap:8px; margin:14px 0 4px; }
   .cd-select { flex:1.2; border:1px solid var(--line); border-radius:9px; padding:9px; font-size:13.5px; background:#fff; color:var(--ink); }
@@ -217,6 +220,45 @@
   .dr-badge.rep { background:#f3e3ea; color:var(--plum); }
   .dr-settle { margin-top:6px; font-size:12.5px; color:#7a6a70; }
   .dr-settle b { color:var(--plum); }
+  /* Doors v2 (Dec 8, 2026) - the Count First: label, big serif count,
+     basis on the line under it, breakdown and dated-count rows, the
+     moves in the Front Row register above, provenance as a foot line. */
+  .dr2-tools { display:flex; gap:8px; margin:12px 0 2px; }
+  .dr2-tool { width:auto; background:#fff; color:var(--plum); border:1px solid var(--line); border-radius:999px; padding:6px 14px; font-size:12.5px; font-weight:600; cursor:pointer; }
+  .dr2-tool.on { background:var(--plum); color:#fff; border-color:var(--plum); }
+  .dr2-lab { color:#6e2b3f; font-size:10.5px; font-weight:700; letter-spacing:2px; margin:16px 0 6px; text-transform:uppercase; }
+  .dr2-pills { display:flex; flex-wrap:wrap; gap:6px; }
+  .dr2-pill { width:auto; background:#fff; color:#6b6367; border:1px solid var(--line); border-radius:999px; padding:6px 13px; font-size:12.5px; font-weight:600; cursor:pointer; }
+  .dr2-pill.on { background:var(--plum); color:#fff; border-color:var(--plum); }
+  .dr2-head { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; margin-top:20px; }
+  .dr2-label { color:#a87c90; font-size:11.5px; font-weight:700; letter-spacing:2.5px; }
+  .dr2-count { font-family:Georgia, "Times New Roman", serif; font-size:44px; font-weight:400; line-height:1.05; color:var(--ink); margin-top:3px; }
+  .dr2-basis { color:#6f6a6c; font-size:13.5px; margin-top:5px; line-height:1.45; }
+  .dr2-follow { flex:none; width:auto; background:#fff; color:var(--plum); border:1px solid var(--plum); border-radius:999px; padding:6px 15px; font-size:12.5px; font-weight:600; cursor:pointer; }
+  .dr2-follow.on { background:var(--plum); color:#fff; }
+  .dr2-part { display:flex; justify-content:space-between; align-items:baseline; gap:10px; padding:7px 0; border-bottom:1px solid #f0e9ec; font-size:14.5px; }
+  .dr2-part .n { font-weight:700; white-space:nowrap; }
+  .dr2-part .d { color:#6f6a6c; font-size:12.5px; text-align:right; }
+  .dr2-src { margin-top:14px; font-size:12px; color:#6f6a6c; line-height:1.5; }
+  .dr2-fullrec { display:inline-block; margin-top:7px; font-size:12.5px; font-weight:600; color:var(--plum); }
+  .dr-item.dr2-click { cursor:pointer; }
+  .dr2-back { color:var(--plum); font-size:11px; letter-spacing:1.6px; text-transform:uppercase; cursor:pointer; background:none; border:none; padding:0; width:auto; font-weight:700; text-align:left; }
+  .dr2-kv { display:flex; gap:10px; padding:6px 0; border-bottom:1px solid #f0e9ec; font-size:13.5px; line-height:1.5; }
+  .dr2-kv .k { flex:0 0 112px; color:#7a6a70; font-size:10.5px; font-weight:700; letter-spacing:1.2px; text-transform:uppercase; padding-top:3px; }
+  .dr2-kv .v { flex:1; min-width:0; }
+  .dr2-kv a { color:var(--plum); font-weight:600; }
+  #doorsMap { height:330px; border:1px solid var(--line); border-radius:12px; margin-top:12px; background:#f4f1f2; z-index:0; }
+  .dr2-pinwrap { background:none; border:none; }
+  .dr2-pin { width:16px; height:16px; border-radius:50%; background:#6e2b3f; border:2px solid #fff; box-shadow:0 1px 4px rgba(0,0,0,.35); }
+  .dr2-pin.rep { background:#d9b7c4; }
+  .dr2-panel { border:1px solid var(--line); border-radius:12px; padding:12px 14px; margin-top:12px; font-size:13.5px; line-height:1.5; }
+  .dr2-panel .dr2-lab { margin-top:0; }
+  .dr2-toggle { display:flex; align-items:center; gap:8px; margin-top:12px; font-size:13px; color:#7a6a70; }
+  .dr2-toggle input { width:auto; margin:0; }
+  .dr2-sel { width:100%; padding:10px; border:1px solid var(--line); border-radius:9px; font-size:14px; background:#fff; color:var(--ink); margin-bottom:6px; }
+  .dr2-mini { font-size:13px; line-height:1.5; color:#6f6a6c; }
+  .dr2-folrow { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; padding:13px 0 11px; border-bottom:1px solid #f0e9ec; cursor:pointer; }
+  .dr2-unfol { flex:none; width:auto; background:#fff; color:var(--plum); border:1px solid var(--line); border-radius:999px; padding:4px 11px; font-size:11.5px; font-weight:600; cursor:pointer; }
   .dropbox { border:1.5px dashed #B784A7; border-radius:10px; padding:10px 12px; margin-top:12px; }
   .wirehead a { color:var(--ink); text-decoration:none; }
   .wiremeta { flex:none; font-size:10px; color:#7a6a70; text-align:right; letter-spacing:.5px; }
@@ -235,6 +277,37 @@
     .card { padding:10px; }
     .msg { padding:9px 10px; }
     .msg.bot { margin-right:12px; }
+    .mast { margin-left:-8px; margin-right:-8px; padding-left:8px; padding-right:8px; }
+    .tabbtn { font-size:11px; letter-spacing:.8px; padding:8px 1px; }
+  }
+  @media (max-width:480px) {
+    .tabbtn { font-size:10.5px; letter-spacing:.4px; }
+  }
+  /* Below 400px the full CREATIVE DESK label cannot fit its segment
+     at a readable size; it shortens to DESK there and nowhere else. */
+  @media (max-width:399px) {
+    .tabbtn .tb-full { display:none; }
+    .tabbtn .tb-short { display:inline; }
+  }
+  /* Desktop (Dec 8, 2026, responsive pass): the shell goes fluid to
+     ~1180px; each section gets the layout its width earns. Same data,
+     same order, same behaviour - layout only. */
+  @media (min-width:1024px) {
+    .wrap { max-width:1180px; padding-left:24px; padding-right:24px; }
+    .mast { margin-left:-24px; margin-right:-24px; padding-left:24px; padding-right:24px; }
+    #pageConcierge { max-width:760px; margin-left:auto; margin-right:auto; }
+    #wireList { display:grid; grid-template-columns:1fr 1fr; column-gap:36px; }
+    #wireList > .muted { grid-column:1 / -1; }
+    #wireList .fr-item { border-top:1px solid #e9e2e5; }
+    #wireList .fr-item:nth-child(-n+2) { border-top:none; }
+    #genreList { display:grid; grid-template-columns:1fr 1fr; column-gap:20px; align-items:start; }
+    #genreList > .cd-empty { grid-column:1 / -1; }
+    #genreList > .cd-genre.open { grid-column:1 / -1; }
+    .dr2-mapwrap { display:grid; grid-template-columns:1fr 330px; gap:16px; align-items:start; }
+    #doorsMap { height:470px; }
+    .dr2-panel { margin-top:12px; }
+    .dr2-cmpcols { display:grid; grid-template-columns:1fr 1fr; gap:22px; }
+    .dr2-count { font-size:56px; }
   }
 </style>
 </head>
@@ -268,7 +341,7 @@
     <div class="tabbar">
       <button class="tabbtn active" id="tabConcierge">CONCIERGE</button>
       <button class="tabbtn" id="tabFrontRow">FRONT ROW</button>
-      <button class="tabbtn" id="tabDesk">CREATIVE DESK</button>
+      <button class="tabbtn" id="tabDesk"><span class="tb-full">CREATIVE DESK</span><span class="tb-short">DESK</span></button>
       <button class="tabbtn" id="tabDoors">DOORS</button>
     </div>
 
@@ -360,10 +433,18 @@
       <div class="fr-label">DOORS</div>
       <div class="fr-h1">Doors</div>
       <div class="fr-deck">Openings, closings and moves - a record, taken from the houses' own word first.</div>
-      <div class="dr-seg"><button id="doorsHousePrada" class="on">PRADA GROUP</button><button id="doorsHouseLvmh">LVMH</button></div>
-      <div class="dr-cover" id="doorsCover"></div>
-      <div class="dr-counts" id="doorsCounts"></div>
-      <div id="doorsList"></div>
+      <div class="dr2-tools">
+        <button class="dr2-tool" id="doorsFollowingBtn">Following</button>
+        <button class="dr2-tool" id="doorsCompareBtn">Compare</button>
+      </div>
+      <div id="doorsMain">
+        <div class="dr2-lab">Houses</div>
+        <div class="dr2-pills" id="doorsHouses"></div>
+        <div class="dr2-lab">Groups</div>
+        <div class="dr2-pills" id="doorsGroups"></div>
+        <div id="doorsBody"><div class="muted" style="padding-top:8px">Reading the ledger...</div></div>
+      </div>
+      <div id="doorsAlt" style="display:none"></div>
       <div class="fr-foot">Mauve - Doors - the ledger, not the model</div>
     </div>
     </div>
@@ -669,43 +750,53 @@
   $("tabDesk").onclick = () => showPage("desk");
   $("tabDoors").onclick = () => showPage("doors");
 
-  // Doors (Dec 8, 2026, v1): the physical-commitment ledger for two
-  // houses - Prada Group and LVMH - read from doors_doors / doors_moves
-  // / doors_baselines. Counts always state their basis; the two tiers
-  // are never blended; a REPORTED row prints what would settle it.
-  // Nothing here is estimated. The baseline (the house's network total)
-  // is recorded only from the issuer's full results document - until
-  // that lands, the coverage line says so.
-  const DOORS_COVER = {
-    "Prada Group": "Rests on the group's own releases, as held in Front Row. Store locator not yet captured.",
-    "LVMH": "Rests on group documents, as held in Front Row - several items held are notice-grade only, with no body to extract from. No house locator baseline in v1."
-  };
-  // The baseline sentence in Coverage is read live from doors_baselines
-  // (Dec 8, 2026 fix): recorded - total, as-of date and the document it
-  // came from; pending only where no baseline row exists for the group.
+  // Doors v2 (Dec 8, 2026): the Count First. The tab opens on a house
+  // or a group: the count leads - big serif, dated, with its basis on
+  // the line under it - then the breakdown, the dated counts, and the
+  // moves ledger in the Front Row register. A Ledger / Map switch sits
+  // under the count; the map pins only doors with coordinates on
+  // record, and a house with none shows its moves at city level
+  // instead of invented pins. Provenance is a source line at the foot;
+  // the full record is one tap down. Counts state their basis; the
+  // two tiers are never blended; a house with no published total of
+  // its own shows its group's total labelled as the group's, never as
+  // its own. Baselines are recorded only from the issuer's own results
+  // documents. Follows live in doors_follows, owner-only by RLS.
+  const DOORS_TARGETS = [
+    { key: "Prada", type: "house", group: "Prada Group" },
+    { key: "Miu Miu", type: "house", group: "Prada Group" },
+    { key: "Versace", type: "house", group: "Prada Group" },
+    { key: "Church's", type: "house", group: "Prada Group" },
+    { key: "Louis Vuitton", type: "house", group: "LVMH" },
+    { key: "Dior", type: "house", group: "LVMH" },
+    { key: "Prada Group", type: "group", group: "Prada Group" },
+    { key: "LVMH", type: "group", group: "LVMH" }
+  ];
+  const DOORS_TYPE = { announced: "ANNOUNCED", hoarding: "HOARDING UP", opened: "OPENED", expanded: "EXPANDED", refit_closed: "REFIT - CLOSED", refit_reopened: "REFIT - REOPENED", relocated: "RELOCATED", seasonal_open: "SEASONAL OPEN", seasonal_close: "SEASONAL CLOSE", popup_opened: "POP-UP OPENED", popup_ended: "POP-UP ENDED", closed_exit: "CLOSED - EXIT", op_converted_direct: "OPERATION - TO DIRECT", op_converted_partner: "OPERATION - TO PARTNER" };
+  const DOORS_LOG_EVENT = { created: "Created", tier_flip: "Tier changed", correction: "Correction", reconciliation: "Reconciliation", entry_rejected: "Entry rejected" };
+  let doorsSel = DOORS_TARGETS.find(t => t.key === "Prada Group");
+  let doorsView = "ledger";
+  let doorsScreen = "house"; // house | record | following | compare
+  let doorsReturn = "house";
+  let doorsRecord = null;
+  let doorsUserId = null;
+  let doorsFollowList = [];
+  let doorsFollowSet = new Set();
+  let doorsData = { moves: [], doors: [], baselines: [] };
+  let doorsAll = null;
+  let doorsMap = null, doorsPinLayer = null;
+  let doorsCmpA = "Prada Group", doorsCmpB = "Dior";
+  const fmtInt = n => n == null ? "" : Number(n).toLocaleString("en-US");
   function doorsBaseDate(iso) {
     if (!iso) return "";
     const d = new Date(iso + "T00:00:00");
     return isNaN(d) ? String(iso) : d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
   }
-  function doorsBaseline(rows) {
-    if (!rows || !rows.length) return null;
-    const latest = rows.map(r => r.period_end).filter(Boolean).sort().pop();
-    const cur = rows.filter(r => r.period_end === latest);
-    const total = cur.find(r => r.house === doorsGroup) || cur.slice().sort((a, b) => (b.total_doors || 0) - (a.total_doors || 0))[0];
-    const parts = cur.filter(r => r !== total && r.total_doors != null)
-      .sort((a, b) => (b.total_doors || 0) - (a.total_doors || 0));
-    return { total: total, parts: parts, periodEnd: latest };
+  function doorsPeriodShort(iso) {
+    if (!iso) return "";
+    const d = new Date(iso + "T00:00:00");
+    return isNaN(d) ? String(iso) : d.toLocaleDateString("en-US", { month: "short", year: "numeric" });
   }
-  function doorsBaselineCover(base) {
-    if (!base) return " Baseline pending - the network total is recorded from the group's full results document when it lands.";
-    const p = (base.total && base.total.provenance) || {};
-    const doc = [p.issuer, p.document_title].filter(Boolean).join(" - ");
-    return " Baseline recorded: " + base.total.total_doors + " doors as of " + doorsBaseDate(base.periodEnd) +
-      (doc ? ", from " + doc + (p.document_date ? " (" + doorsBaseDate(p.document_date) + ")" : "") : "") + ".";
-  }
-  const DOORS_TYPE = { announced: "ANNOUNCED", hoarding: "HOARDING UP", opened: "OPENED", expanded: "EXPANDED", refit_closed: "REFIT - CLOSED", refit_reopened: "REFIT - REOPENED", relocated: "RELOCATED", seasonal_open: "SEASONAL OPEN", seasonal_close: "SEASONAL CLOSE", popup_opened: "POP-UP OPENED", popup_ended: "POP-UP ENDED", closed_exit: "CLOSED - EXIT", op_converted_direct: "OPERATION - TO DIRECT", op_converted_partner: "OPERATION - TO PARTNER" };
-  let doorsGroup = "Prada Group";
   function doorsDate(m) {
     if (!m.move_date) return "Date not stated in the source";
     const d = new Date(m.move_date + "T00:00:00");
@@ -716,71 +807,522 @@
     const base = d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
     return m.date_precision === "reported" ? base + " - as reported" : base;
   }
+  function doorsBasisFmt(row) {
+    const f = row && row.by_format;
+    if (!f) return "";
+    const bits = [];
+    if (f.directly_operated != null) bits.push(fmtInt(f.directly_operated) + " owned");
+    if (f.franchised != null) bits.push(fmtInt(f.franchised) + " franchised");
+    return bits.join(", ");
+  }
+  function doorsFigure(target, baselines) {
+    const rows = (baselines || []).filter(r => r.group_name === target.group);
+    const periods = [...new Set(rows.map(r => r.period_end).filter(Boolean))].sort();
+    const latest = periods[periods.length - 1];
+    const atLatest = rows.filter(r => r.period_end === latest);
+    const groupRow = atLatest.find(r => r.house === target.group) || null;
+    let own = null;
+    if (target.type === "group") own = groupRow;
+    else own = atLatest.find(r => r.house === target.key) || null;
+    const stripLevel = own ? (target.type === "group" ? target.group : target.key) : target.group;
+    const strip = periods.map(p => {
+      const r = rows.find(x => x.period_end === p && x.house === stripLevel);
+      return r && r.total_doors != null ? { period: p, total: r.total_doors } : null;
+    }).filter(Boolean);
+    const parts = target.type === "group"
+      ? atLatest.filter(r => r !== groupRow && r.total_doors != null).sort((a, b) => (b.total_doors || 0) - (a.total_doors || 0))
+      : [];
+    return { rows: rows, periods: periods, latest: latest, groupRow: groupRow, own: own, strip: strip, stripLevel: stripLevel, parts: parts };
+  }
+  function doorsRegionRows(row) {
+    if (!row || !row.by_region) return [];
+    return Object.keys(row.by_region).map(k => {
+      const v = row.by_region[k];
+      if (typeof v === "number") return { name: k, total: v, detail: "" };
+      const det = [];
+      if (v.directly_operated != null) det.push(fmtInt(v.directly_operated) + " owned");
+      if (v.franchised) det.push(fmtInt(v.franchised) + " franchised");
+      return { name: k, total: v.total != null ? v.total : null, detail: det.join(", ") };
+    }).filter(r => r.total != null).sort((a, b) => b.total - a.total);
+  }
+  function doorsProvLine(row) {
+    if (!row || !row.provenance) return "";
+    const p = row.provenance;
+    const doc = [p.issuer, p.document_title].filter(Boolean).join(" - ");
+    if (!doc) return "";
+    return "Source: " + doc + (p.document_date ? " (" + doorsBaseDate(p.document_date) + ")" : "") + ".";
+  }
+  function doorsCoverNote(target) {
+    if (target.type === "group") return target.group === "LVMH"
+      ? "No house locator baseline; several items held are notice-grade only."
+      : "Store locator not yet captured.";
+    if (target.group === "LVMH") return "No store total published for the house; the count above is the LVMH group total, labelled as such.";
+    return "House total as published in the group's results document. Store locator not yet captured.";
+  }
+  function doorsSelMoves(moves) {
+    return doorsSel.type === "group"
+      ? (moves || []).filter(m => m.group_name === doorsSel.group)
+      : (moves || []).filter(m => m.house === doorsSel.key);
+  }
+  function doorsPartRow(name, num, detail) {
+    return "<div class='dr2-part'><span>" + esc(name) + "</span><span>" +
+      (detail ? "<span class='d'>" + esc(detail) + "</span> &nbsp;" : "") +
+      "<span class='n'>" + esc(num) + "</span></span></div>";
+  }
+  function doorsMoveItem(m) {
+    const place = [m.venue, m.city, m.country].filter(Boolean).join(", ");
+    const head = m.house + (place ? " - " + place : "");
+    const badge = m.tier === "confirmed"
+      ? "<span class='dr-badge conf'>CONFIRMED</span>"
+      : "<span class='dr-badge rep'>REPORTED</span>";
+    return "<div class='dr-item dr2-click' data-move='" + m.id + "'>" +
+      "<div class='dr-type'>" + esc(DOORS_TYPE[m.move_type] || String(m.move_type).toUpperCase()) + "</div>" +
+      "<div class='dr-head'>" + esc(head) + "</div>" +
+      (m.note ? "<div class='dr-note'>" + esc(m.note) + "</div>" : "") +
+      "<div class='dr-meta'>" + badge + "<span>" + esc(doorsDate(m)) + "</span></div>" +
+      (m.tier === "reported" && m.settled_by ? "<div class='dr-settle'><b>Settles on:</b> " + esc(m.settled_by) + "</div>" : "") +
+      "<span class='dr2-fullrec'>Full record &gt;</span></div>";
+  }
+  function doorsLedgerHtml(moves) {
+    const conf = moves.filter(m => m.tier === "confirmed").length;
+    let h = "<div class='dr2-lab'>Moves</div>" +
+      "<div class='dr2-mini'>" + moves.length + (moves.length === 1 ? " move" : " moves") +
+      " on the ledger - " + conf + " confirmed, " + (moves.length - conf) + " reported. The tiers are never blended.</div>";
+    if (!moves.length) {
+      h += "<div class='muted' style='padding-top:8px'>No moves recorded for " + esc(doorsSel.key) +
+        " yet - a move is entered only when a document states it.</div>";
+    } else {
+      h += moves.map(doorsMoveItem).join("");
+    }
+    return h;
+  }
+  async function loadDoorsFollows() {
+    doorsFollowList = [];
+    doorsFollowSet = new Set();
+    if (!doorsUserId) return;
+    const f = await sb.from("doors_follows").select("target_type, target_key, created_at")
+      .eq("user_id", doorsUserId).order("created_at", { ascending: false });
+    if (f.error) return;
+    doorsFollowList = (f.data || []).map(r => ({ type: r.target_type, key: r.target_key }));
+    doorsFollowSet = new Set(doorsFollowList.map(r => r.type + ":" + r.key));
+  }
+  async function toggleFollow() {
+    if (!doorsUserId) return;
+    const t = doorsSel, key = t.type + ":" + t.key;
+    if (doorsFollowSet.has(key)) {
+      const r = await sb.from("doors_follows").delete()
+        .eq("user_id", doorsUserId).eq("target_type", t.type).eq("target_key", t.key);
+      if (r.error) return;
+      doorsFollowSet.delete(key);
+      doorsFollowList = doorsFollowList.filter(x => !(x.type === t.type && x.key === t.key));
+    } else {
+      const r = await sb.from("doors_follows").insert({ user_id: doorsUserId, target_type: t.type, target_key: t.key });
+      if (r.error) return;
+      doorsFollowSet.add(key);
+      doorsFollowList.unshift({ type: t.type, key: t.key });
+    }
+    renderDoors();
+  }
   async function loadDoors() {
-    const list = $("doorsList"), counts = $("doorsCounts"), cover = $("doorsCover");
-    $("doorsHousePrada").classList.toggle("on", doorsGroup === "Prada Group");
-    $("doorsHouseLvmh").classList.toggle("on", doorsGroup === "LVMH");
-    cover.innerHTML = "<b>COVERAGE</b>" + esc(DOORS_COVER[doorsGroup] || "") + " Reading the recorded baseline...";
-    counts.innerHTML = "";
-    list.innerHTML = "<div class='muted' style='padding-top:8px'>Reading the ledger...</div>";
+    renderDoorsPills();
     const { data: sess } = await sb.auth.getSession();
     if (!sess || !sess.session) {
-      list.innerHTML = "<div class='muted' style='padding-top:8px'>Sign in again to read Doors - your session has lapsed.</div>";
+      $("doorsBody").innerHTML = "<div class='muted' style='padding-top:8px'>Sign in again to read Doors - your session has lapsed.</div>";
       return;
     }
+    if (!doorsUserId) {
+      const u = await sb.auth.getUser();
+      doorsUserId = u && u.data && u.data.user ? u.data.user.id : null;
+    }
+    await loadDoorsFollows();
+    const g = doorsSel.group;
     const mv = await sb.from("doors_moves").select("*")
-      .eq("group_name", doorsGroup)
+      .eq("group_name", g)
       .order("move_date", { ascending: false, nullsFirst: false })
       .order("created_at", { ascending: false });
     if (mv.error) {
-      list.innerHTML = "<div class='muted' style='padding-top:8px'>The ledger could not be read just now - close and reopen Doors to retry.</div>";
+      $("doorsBody").innerHTML = "<div class='muted' style='padding-top:8px'>The ledger could not be read just now - close and reopen Doors to retry.</div>";
       return;
     }
-    const dr = await sb.from("doors_doors").select("id, status, format")
-      .eq("group_name", doorsGroup);
-    const bl = await sb.from("doors_baselines").select("house, total_doors, period_end, provenance")
-      .eq("group_name", doorsGroup)
-      .order("period_end", { ascending: false });
+    const dr = await sb.from("doors_doors").select("*").eq("group_name", g);
+    const bl = await sb.from("doors_baselines").select("*")
+      .eq("group_name", g).order("period_end", { ascending: false });
     if (dr.error || bl.error) {
-      list.innerHTML = "<div class='muted' style='padding-top:8px'>The ledger could not be read just now - close and reopen Doors to retry.</div>";
+      $("doorsBody").innerHTML = "<div class='muted' style='padding-top:8px'>The ledger could not be read just now - close and reopen Doors to retry.</div>";
       return;
     }
-    const moves = mv.data || [], doors = dr.data || [], base = doorsBaseline(bl.data || []);
-    cover.innerHTML = "<b>COVERAGE</b>" + esc((DOORS_COVER[doorsGroup] || "") + doorsBaselineCover(base));
-    const conf = moves.filter(m => m.tier === "confirmed").length;
-    const rep = moves.length - conf;
-    let basis;
-    if (base && base.total && base.total.total_doors != null) {
-      basis = "Network baseline: " + base.total.total_doors + " doors as of " + doorsBaseDate(base.periodEnd) + ", per the group's own results document." +
-        (base.parts.length ? " By house: " + base.parts.map(r => r.house + " " + r.total_doors).join(", ") + "." : "");
-    } else if (doors.length) {
-      basis = doors.length + (doors.length === 1 ? " door" : " doors") + " on the ledger - standing doors recorded from the house's own locator.";
-    } else {
-      basis = "No standing-door baseline recorded yet - see Coverage above.";
-    }
-    counts.innerHTML = esc(basis) + "<br>Moves on the ledger: " + moves.length +
-      " - " + conf + " confirmed, " + rep + " reported. The tiers are never blended.";
-    if (!moves.length) {
-      list.innerHTML = "<div class='muted' style='padding-top:8px'>No moves recorded for this house yet - a move is entered only when a document states it.</div>";
-      return;
-    }
-    list.innerHTML = moves.map(m => {
-      const place = [m.venue, m.city, m.country].filter(Boolean).join(", ");
-      const head = m.house + (place ? " - " + place : "");
-      const badge = m.tier === "confirmed"
-        ? "<span class='dr-badge conf'>CONFIRMED</span>"
-        : "<span class='dr-badge rep'>REPORTED</span>";
-      return "<div class='dr-item'>" +
-        "<div class='dr-type'>" + esc(DOORS_TYPE[m.move_type] || m.move_type.toUpperCase()) + "</div>" +
-        "<div class='dr-head'>" + esc(head) + "</div>" +
-        (m.note ? "<div class='dr-note'>" + esc(m.note) + "</div>" : "") +
-        "<div class='dr-meta'>" + badge + "<span>" + esc(doorsDate(m)) + "</span></div>" +
-        (m.tier === "reported" && m.settled_by ? "<div class='dr-settle'><b>Settles on:</b> " + esc(m.settled_by) + "</div>" : "") +
-      "</div>";
-    }).join("");
+    doorsData = { moves: mv.data || [], doors: dr.data || [], baselines: bl.data || [] };
+    renderDoors();
   }
-  $("doorsHousePrada").onclick = () => { doorsGroup = "Prada Group"; loadDoors(); };
-  $("doorsHouseLvmh").onclick = () => { doorsGroup = "LVMH"; loadDoors(); };
+  async function loadDoorsAll() {
+    if (doorsAll) return true;
+    const mv = await sb.from("doors_moves").select("*")
+      .order("move_date", { ascending: false, nullsFirst: false })
+      .order("created_at", { ascending: false });
+    const bl = await sb.from("doors_baselines").select("*").order("period_end", { ascending: false });
+    if (mv.error || bl.error) return false;
+    doorsAll = { moves: mv.data || [], baselines: bl.data || [] };
+    return true;
+  }
+  function renderDoorsPills() {
+    const hp = $("doorsHouses"), gp = $("doorsGroups");
+    if (!hp || !gp) return;
+    hp.innerHTML = DOORS_TARGETS.filter(t => t.type === "house").map(t =>
+      "<button class='dr2-pill" + (doorsSel === t ? " on" : "") + "' data-sel='" + esc(t.key) + "'>" + esc(t.key) + "</button>").join("");
+    gp.innerHTML = DOORS_TARGETS.filter(t => t.type === "group").map(t =>
+      "<button class='dr2-pill" + (doorsSel === t ? " on" : "") + "' data-sel='" + esc(t.key) + "'>" + esc(t.key) + "</button>").join("");
+    [hp, gp].forEach(box => box.querySelectorAll("[data-sel]").forEach(b =>
+      b.addEventListener("click", () => {
+        const t = DOORS_TARGETS.find(x => x.key === b.getAttribute("data-sel"));
+        if (t) { doorsSel = t; doorsScreen = "house"; doorsView = "ledger"; loadDoors(); }
+      })));
+  }
+  function renderDoors() {
+    renderDoorsPills();
+    $("doorsFollowingBtn").classList.toggle("on", doorsScreen === "following");
+    $("doorsCompareBtn").classList.toggle("on", doorsScreen === "compare");
+    const alt = doorsScreen !== "house";
+    $("doorsMain").style.display = alt ? "none" : "block";
+    $("doorsAlt").style.display = alt ? "block" : "none";
+    if (doorsScreen === "house") renderHouse();
+    else if (doorsScreen === "record") renderRecord();
+    else if (doorsScreen === "following") renderFollowing();
+    else if (doorsScreen === "compare") renderCompare();
+  }
+  function renderHouse() {
+    const body = $("doorsBody");
+    const fig = doorsFigure(doorsSel, doorsData.baselines);
+    const moves = doorsSelMoves(doorsData.moves);
+    const isFol = doorsFollowSet.has(doorsSel.type + ":" + doorsSel.key);
+    let h = "<div class='dr2-head'><div><div class='dr2-label'>" + esc(doorsSel.key.toUpperCase()) + "</div>";
+    if (doorsSel.type === "house" && !fig.own && fig.groupRow) {
+      h += "<div class='dr2-count'>" + fmtInt(fig.groupRow.total_doors) + " stores</div>" +
+        "<div class='dr2-basis'>" + esc(doorsSel.group) + " group total - " + esc(doorsBaseDate(fig.latest)) +
+        ". No store total published for " + esc(doorsSel.key) + ".</div>";
+    } else if (fig.own) {
+      h += "<div class='dr2-count'>" + fmtInt(fig.own.total_doors) + " stores</div>";
+      let basis = doorsBaseDate(fig.latest);
+      const fmt = doorsBasisFmt(fig.own);
+      if (fmt) basis += " - " + fmt;
+      if (doorsSel.type === "house" && fig.groupRow) basis += " - " + doorsSel.group + " total " + fmtInt(fig.groupRow.total_doors);
+      h += "<div class='dr2-basis'>" + esc(basis) + "</div>";
+    } else {
+      h += "<div class='dr2-basis' style='margin-top:8px'>No baseline recorded for " + esc(doorsSel.key) + " yet.</div>";
+    }
+    h += "</div><button class='dr2-follow" + (isFol ? " on" : "") + "' id='drFollowBtn'>" +
+      (isFol ? "Following" : "Follow") + "</button></div>";
+    if (fig.parts.length) {
+      h += "<div class='dr2-lab'>By house</div>" +
+        fig.parts.map(r => doorsPartRow(r.house, fmtInt(r.total_doors), doorsBasisFmt(r))).join("");
+    }
+    if (fig.strip.length > 1) {
+      h += "<div class='dr2-lab'>Dated counts - " + esc(fig.stripLevel) + "</div>" +
+        fig.strip.slice().reverse().map(s => doorsPartRow(doorsPeriodShort(s.period), fmtInt(s.total), "")).join("");
+    }
+    const regions = doorsRegionRows(fig.own || fig.groupRow);
+    if (regions.length) {
+      h += "<div class='dr2-lab'>By region</div>" +
+        regions.map(r => doorsPartRow(r.name, fmtInt(r.total), r.detail)).join("");
+    }
+    h += "<div class='dr-seg' style='margin-top:18px'><button id='doorsViewLedger'" +
+      (doorsView === "ledger" ? " class='on'" : "") + ">LEDGER</button><button id='doorsViewMap'" +
+      (doorsView === "map" ? " class='on'" : "") + ">MAP</button></div>" +
+      "<div id='doorsViewBox'></div>";
+    const srcRow = fig.own || fig.groupRow;
+    h += "<div class='dr2-src'>" + esc(doorsProvLine(srcRow)) + " " + esc(doorsCoverNote(doorsSel)) +
+      "<br><span class='dr2-fullrec' id='drHouseRecord'>Full record &gt;</span></div>";
+    body.innerHTML = h;
+    $("drFollowBtn").addEventListener("click", toggleFollow);
+    $("drHouseRecord").addEventListener("click", () => {
+      doorsReturn = "house"; doorsRecord = { kind: "house" }; doorsScreen = "record"; renderDoors();
+    });
+    $("doorsViewLedger").addEventListener("click", () => { doorsView = "ledger"; renderHouse(); });
+    $("doorsViewMap").addEventListener("click", () => { doorsView = "map"; renderHouse(); });
+    const box = $("doorsViewBox");
+    if (doorsView === "ledger") {
+      box.innerHTML = doorsLedgerHtml(moves);
+      box.querySelectorAll("[data-move]").forEach(el => el.addEventListener("click", () => {
+        doorsReturn = "house"; doorsRecord = { kind: "move", id: el.getAttribute("data-move") };
+        doorsScreen = "record"; renderDoors();
+      }));
+    } else {
+      box.innerHTML = doorsMapHtml(moves);
+      doorsInitMap();
+      box.querySelectorAll("[data-door]").forEach(el => el.addEventListener("click", () => {
+        const d = doorsData.doors.find(x => x.id === el.getAttribute("data-door"));
+        if (d) { doorsMapPanel(d); if (doorsMap && d.lat != null) doorsMap.panTo([d.lat, d.lng]); }
+      }));
+    }
+  }
+  function doorsMapHtml(moves) {
+    const pins = doorsData.doors.filter(d => d.lat != null && d.lng != null);
+    let h = "<div class='dr2-mapwrap'><div><div id='doorsMap'></div>" +
+      "<div class='dr2-toggle'><input type='checkbox' id='doorsWholesale' disabled>" +
+      "<label for='doorsWholesale'>Wholesale doors - the walked directory doors, on the same map</label></div>" +
+      "<div class='dr2-src'>The directory doors are readable but held without coordinates, so they cannot be pinned yet. " +
+      "The overlay arrives once they are geocoded - nothing is placed by estimate.</div></div>" +
+      "<div class='dr2-panel' id='doorsMapPanel'><div class='dr2-lab'>Door</div><div class='dr2-mini'>" +
+      (pins.length ? "Tap a pin for the door's record." : "No located doors for " + esc(doorsSel.key) + " yet.") +
+      "</div></div></div>";
+    if (!pins.length) {
+      h += "<div class='dr2-lab'>Moves - city level</div>";
+      if (moves.length) {
+        h += moves.map(m => {
+          const place = [m.city, m.country].filter(Boolean).join(", ");
+          return doorsPartRow(m.house + (place ? " - " + place : ""),
+            m.tier === "confirmed" ? "CONFIRMED" : "REPORTED",
+            DOORS_TYPE[m.move_type] || String(m.move_type).toUpperCase());
+        }).join("");
+      } else {
+        h += "<div class='muted' style='padding-top:4px'>No moves recorded for " + esc(doorsSel.key) + " yet.</div>";
+      }
+      h += "<div class='dr2-src'>Located doors arrive with the locator capture - no standing doors are held for " +
+        esc(doorsSel.key) + " yet, and no pin is placed without an address on record.</div>";
+    } else {
+      h += "<div class='dr2-lab'>Doors</div>" + doorsData.doors.map(d => {
+        const place = [d.city, d.country].filter(Boolean).join(", ");
+        return "<div class='dr2-part' data-door='" + d.id + "' style='cursor:pointer'><span>" +
+          esc(d.name) + (place ? " - " + esc(place) : "") + "</span><span class='n'>" +
+          esc(d.format || "") + "</span></div>";
+      }).join("");
+    }
+    return h;
+  }
+  function doorsInitMap() {
+    const el = document.getElementById("doorsMap");
+    if (!el) return;
+    if (!window.L) {
+      el.innerHTML = "<div class='dr2-mini' style='padding:12px'>The map could not be loaded just now - the ledger above it is unaffected.</div>";
+      return;
+    }
+    if (doorsMap) { try { doorsMap.remove(); } catch (e) {} doorsMap = null; }
+    doorsMap = L.map(el, { scrollWheelZoom: false });
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: "&copy; OpenStreetMap contributors", maxZoom: 18
+    }).addTo(doorsMap);
+    doorsPinLayer = L.layerGroup().addTo(doorsMap);
+    const pins = doorsData.doors.filter(d => d.lat != null && d.lng != null);
+    if (pins.length) {
+      const pts = [];
+      pins.forEach(d => {
+        const icon = L.divIcon({ className: "dr2-pinwrap", html: "<div class='dr2-pin'></div>", iconSize: [18, 18], iconAnchor: [9, 9] });
+        const mk = L.marker([d.lat, d.lng], { icon: icon }).addTo(doorsPinLayer);
+        mk.on("click", () => doorsMapPanel(d));
+        pts.push([d.lat, d.lng]);
+      });
+      doorsMap.fitBounds(pts, { padding: [24, 24] });
+    } else {
+      doorsMap.setView([27, 12], 2);
+    }
+    setTimeout(() => { if (doorsMap) doorsMap.invalidateSize(); }, 60);
+  }
+  function doorsMapPanel(d) {
+    const p = $("doorsMapPanel");
+    if (!p) return;
+    const addr = [d.street, d.district, d.city, d.postcode, d.country].filter(Boolean).join(", ");
+    const kv = (k, v) => v ? "<div class='dr2-kv'><div class='k'>" + esc(k) + "</div><div class='v'>" + esc(v) + "</div></div>" : "";
+    p.innerHTML = "<div class='dr2-lab'>" + esc(d.house) + "</div>" +
+      "<div class='dr-head'>" + esc(d.name) + "</div>" +
+      kv("Format", d.format) + kv("Status", String(d.status || "").replace(/_/g, " ")) +
+      kv("Address", addr) +
+      (d.opened_date ? kv("Opened", doorsBaseDate(d.opened_date)) : "") +
+      (d.last_locator_check ? kv("Locator check", doorsBaseDate(d.last_locator_check)) : "");
+  }
+  const doorsKv = (k, v) => v ? "<div class='dr2-kv'><div class='k'>" + esc(k) + "</div><div class='v'>" + v + "</div></div>" : "";
+  async function renderRecord() {
+    const alt = $("doorsAlt");
+    const back = "<button class='dr2-back' id='drBack'>&lt; Doors</button>";
+    if (doorsRecord && doorsRecord.kind === "move") {
+      alt.innerHTML = back + "<div class='muted' style='padding-top:10px'>Reading the record...</div>";
+      $("drBack").addEventListener("click", () => { doorsScreen = doorsReturn; renderDoors(); });
+      const mv = await sb.from("doors_moves").select("*").eq("id", doorsRecord.id).limit(1);
+      if (mv.error || !mv.data || !mv.data.length) {
+        alt.innerHTML = back + "<div class='muted' style='padding-top:10px'>That record could not be read just now.</div>";
+        $("drBack").addEventListener("click", () => { doorsScreen = doorsReturn; renderDoors(); });
+        return;
+      }
+      const m = mv.data[0];
+      const lg = await sb.from("doors_log").select("*").eq("move_id", m.id).order("created_at", { ascending: true });
+      const place = [m.venue, m.city, m.country].filter(Boolean).join(", ");
+      const p = m.provenance || {};
+      let prov = "";
+      if (p.kind === "issuer_document") {
+        prov += doorsKv("Kind", "The house's own document");
+        prov += doorsKv("Source", esc(p.source_name || ""));
+        prov += doorsKv("Document", esc(p.title || ""));
+        if (p.url) prov += doorsKv("Link", "<a href='" + esc(p.url) + "' target='_blank' rel='noopener'>Open the document</a>");
+      } else if (p.kind === "radar_pointer") {
+        prov += doorsKv("Kind", "Trade report - the fact in our words, no article text held");
+      } else if (p.kind) {
+        prov += doorsKv("Kind", esc(String(p.kind).replace(/_/g, " ")));
+      }
+      if (p.published_at) prov += doorsKv("Published", esc(doorsBaseDate(p.published_at)));
+      if (p.captured_at) prov += doorsKv("Captured", esc(doorsBaseDate(p.captured_at)));
+      let h = back +
+        "<div class='dr2-lab' style='margin-top:14px'>" + esc(DOORS_TYPE[m.move_type] || String(m.move_type).toUpperCase()) + "</div>" +
+        "<div class='fr-h1' style='font-size:24px'>" + esc(m.house + (place ? " - " + place : "")) + "</div>" +
+        doorsKv("House", esc(m.house)) + doorsKv("Group", esc(m.group_name || "")) +
+        doorsKv("Date", esc(doorsDate(m))) +
+        (m.planned_date ? doorsKv("Planned", esc(doorsBaseDate(m.planned_date))) : "") +
+        doorsKv("Tier", m.tier === "confirmed" ? "CONFIRMED" : "REPORTED") +
+        (m.settled_by ? doorsKv("Settles on", esc(m.settled_by)) : "") +
+        (m.note ? doorsKv("Note", esc(m.note)) : "") +
+        "<div class='dr2-lab'>Provenance</div>" + (prov || "<div class='dr2-mini'>None recorded.</div>");
+      const logs = (lg && lg.data) || [];
+      h += "<div class='dr2-lab'>Log</div>";
+      if (!logs.length) h += "<div class='dr2-mini'>No log entries for this row.</div>";
+      else h += logs.map(x => doorsKv(doorsBaseDate(String(x.created_at).slice(0, 10)),
+        "<b>" + esc(DOORS_LOG_EVENT[x.event] || x.event) + "</b> - " + esc(x.detail))).join("");
+      alt.innerHTML = h;
+      $("drBack").addEventListener("click", () => { doorsScreen = doorsReturn; renderDoors(); });
+      return;
+    }
+    // House / group record: the baseline rows with their documents.
+    const fig = doorsFigure(doorsSel, doorsData.baselines);
+    const rows = doorsSel.type === "group"
+      ? fig.rows.slice().sort((a, b) => String(b.period_end).localeCompare(String(a.period_end)) || (b.total_doors || 0) - (a.total_doors || 0))
+      : fig.rows.filter(r => r.house === doorsSel.key || r.house === doorsSel.group)
+          .sort((a, b) => String(b.period_end).localeCompare(String(a.period_end)));
+    const moves = doorsSelMoves(doorsData.moves);
+    const conf = moves.filter(m => m.tier === "confirmed").length;
+    let h = back +
+      "<div class='dr2-lab' style='margin-top:14px'>Full record</div>" +
+      "<div class='fr-h1' style='font-size:24px'>" + esc(doorsSel.key) + "</div>" +
+      "<div class='dr2-lab'>Baselines</div>";
+    if (!rows.length) h += "<div class='dr2-mini'>No baseline rows recorded.</div>";
+    h += rows.map(r => {
+      const p = r.provenance || {};
+      const doc = [p.issuer, p.document_title].filter(Boolean).join(" - ");
+      return "<div style='margin-bottom:6px'>" +
+        "<div class='dr-head' style='font-size:15.5px'>" + esc(r.house) + " - " + fmtInt(r.total_doors) +
+        " stores - " + esc(doorsBaseDate(r.period_end)) + "</div>" +
+        doorsKv("Owned / franchised", esc(doorsBasisFmt(r))) +
+        (doc ? doorsKv("Document", esc(doc) + (p.document_date ? " (" + esc(doorsBaseDate(p.document_date)) + ")" : "")) : "") +
+        (p.table ? doorsKv("Table", esc(p.table)) : "") +
+        (p.url ? doorsKv("Link", "<a href='" + esc(p.url) + "' target='_blank' rel='noopener'>Open the document</a>") : "") +
+        (r.note ? doorsKv("Note", esc(r.note)) : "") + "</div>";
+    }).join("");
+    h += "<div class='dr2-lab'>Moves</div><div class='dr2-mini'>" + moves.length +
+      (moves.length === 1 ? " move" : " moves") + " on the ledger for this selection - " + conf +
+      " confirmed, " + (moves.length - conf) + " reported.</div>";
+    alt.innerHTML = h;
+    $("drBack").addEventListener("click", () => { doorsScreen = doorsReturn; renderDoors(); });
+  }
+  async function renderFollowing() {
+    const alt = $("doorsAlt");
+    const back = "<button class='dr2-back' id='drBack'>&lt; Doors</button>";
+    if (!doorsAll) {
+      alt.innerHTML = back + "<div class='muted' style='padding-top:10px'>Reading...</div>";
+      $("drBack").addEventListener("click", () => { doorsScreen = "house"; renderDoors(); });
+      if (await loadDoorsAll()) renderFollowing();
+      return;
+    }
+    let h = back + "<div class='dr2-lab' style='margin-top:14px'>Following</div>";
+    if (!doorsFollowList.length) {
+      h += "<div class='dr2-mini'>You are not following any house yet. Open a house or a group and tap Follow - its latest move will surface here.</div>";
+    } else {
+      h += doorsFollowList.map(f => {
+        const t = DOORS_TARGETS.find(x => x.type === f.type && x.key === f.key);
+        if (!t) return "";
+        const fig = doorsFigure(t, doorsAll.baselines);
+        const moves = t.type === "group"
+          ? doorsAll.moves.filter(m => m.group_name === t.group)
+          : doorsAll.moves.filter(m => m.house === t.key);
+        const latest = moves[0];
+        let countLine = "";
+        if (t.type === "house" && !fig.own && fig.groupRow) countLine = t.group + " group total " + fmtInt(fig.groupRow.total_doors) + " - no house total published";
+        else if (fig.own) countLine = fmtInt(fig.own.total_doors) + " stores - " + doorsBaseDate(fig.latest);
+        const latestLine = latest
+          ? (DOORS_TYPE[latest.move_type] || String(latest.move_type).toUpperCase()) + " - " +
+            [latest.venue, latest.city].filter(Boolean).join(", ") + " - " + doorsDate(latest) +
+            " - " + (latest.tier === "confirmed" ? "CONFIRMED" : "REPORTED")
+          : "No moves recorded yet";
+        return "<div class='dr2-folrow' data-fol='" + esc(t.type + ":" + t.key) + "'><div>" +
+          "<div class='dr-head' style='font-size:15.5px'>" + esc(t.key) + "</div>" +
+          (countLine ? "<div class='dr2-mini'>" + esc(countLine) + "</div>" : "") +
+          "<div class='dr2-mini'>Latest: " + esc(latestLine) + "</div></div>" +
+          "<button class='dr2-unfol' data-unfol='" + esc(t.type + ":" + t.key) + "'>Unfollow</button></div>";
+      }).join("");
+    }
+    alt.innerHTML = h;
+    $("drBack").addEventListener("click", () => { doorsScreen = "house"; renderDoors(); });
+    alt.querySelectorAll("[data-fol]").forEach(el => el.addEventListener("click", () => {
+      const parts = el.getAttribute("data-fol").split(":");
+      const t = DOORS_TARGETS.find(x => x.type === parts[0] && x.key === parts.slice(1).join(":"));
+      if (t) { doorsSel = t; doorsScreen = "house"; doorsView = "ledger"; loadDoors(); }
+    }));
+    alt.querySelectorAll("[data-unfol]").forEach(el => el.addEventListener("click", async e => {
+      e.stopPropagation();
+      const parts = el.getAttribute("data-unfol").split(":");
+      const type = parts[0], key = parts.slice(1).join(":");
+      const r = await sb.from("doors_follows").delete()
+        .eq("user_id", doorsUserId).eq("target_type", type).eq("target_key", key);
+      if (r.error) return;
+      doorsFollowSet.delete(type + ":" + key);
+      doorsFollowList = doorsFollowList.filter(x => !(x.type === type && x.key === key));
+      renderFollowing();
+    }));
+  }
+  function doorsCmpSide(target) {
+    const fig = doorsFigure(target, doorsAll.baselines);
+    const moves = target.type === "group"
+      ? doorsAll.moves.filter(m => m.group_name === target.group)
+      : doorsAll.moves.filter(m => m.house === target.key);
+    let h = "<div class='dr2-label'>" + esc(target.key.toUpperCase()) + "</div>";
+    if (target.type === "house" && !fig.own) {
+      h += "<div class='dr2-basis' style='margin-top:6px'>No store total published for " + esc(target.key) +
+        " - its record rests on " + esc(target.group) + " group documents and the moves below.</div>";
+      if (fig.groupRow) {
+        h += "<div class='dr2-count' style='font-size:30px'>" + fmtInt(fig.groupRow.total_doors) + " stores</div>" +
+          "<div class='dr2-basis'>" + esc(target.group) + " group total - " + esc(doorsBaseDate(fig.latest)) + "</div>";
+      }
+    } else if (fig.own) {
+      h += "<div class='dr2-count' style='font-size:30px'>" + fmtInt(fig.own.total_doors) + " stores</div>" +
+        "<div class='dr2-basis'>" + esc(doorsBaseDate(fig.latest)) +
+        (doorsBasisFmt(fig.own) ? " - " + esc(doorsBasisFmt(fig.own)) : "") + "</div>";
+      if (fig.strip.length > 1) {
+        h += "<div class='dr2-lab'>Dated counts</div>" + fig.strip.slice().reverse()
+          .map(s => doorsPartRow(doorsPeriodShort(s.period), fmtInt(s.total), "")).join("");
+      }
+    } else {
+      h += "<div class='dr2-basis' style='margin-top:6px'>No baseline recorded.</div>";
+    }
+    h += "<div class='dr2-lab'>Moves</div>";
+    if (!moves.length) h += "<div class='dr2-mini'>No moves recorded yet.</div>";
+    else h += moves.map(m => {
+      const place = [m.venue, m.city, m.country].filter(Boolean).join(", ");
+      return "<div class='dr2-part'><span>" + esc((DOORS_TYPE[m.move_type] || String(m.move_type).toUpperCase()) +
+        (place ? " - " + place : "")) + "</span><span class='d'>" + esc(doorsDate(m)) + "</span>" +
+        "<span class='n'>" + (m.tier === "confirmed" ? "CONFIRMED" : "REPORTED") + "</span></div>";
+    }).join("");
+    return h;
+  }
+  async function renderCompare() {
+    const alt = $("doorsAlt");
+    const back = "<button class='dr2-back' id='drBack'>&lt; Doors</button>";
+    if (!doorsAll) {
+      alt.innerHTML = back + "<div class='muted' style='padding-top:10px'>Reading...</div>";
+      $("drBack").addEventListener("click", () => { doorsScreen = "house"; renderDoors(); });
+      if (await loadDoorsAll()) renderCompare();
+      return;
+    }
+    const opts = sel => DOORS_TARGETS.map(t =>
+      "<option value='" + esc(t.key) + "'" + (sel === t.key ? " selected" : "") + ">" + esc(t.key) + "</option>").join("");
+    const a = DOORS_TARGETS.find(t => t.key === doorsCmpA) || DOORS_TARGETS[0];
+    const b = DOORS_TARGETS.find(t => t.key === doorsCmpB) || DOORS_TARGETS[1];
+    alt.innerHTML = back +
+      "<div class='dr2-lab' style='margin-top:14px'>Compare</div>" +
+      "<div class='dr2-mini'>Same window, same rules on both sides: counts are each side's latest published baseline, " +
+      "totals as the group publishes them; reported moves never enter a confirmed count.</div>" +
+      "<div class='dr2-cmpcols' style='margin-top:12px'><div><select class='dr2-sel' id='drCmpA'>" + opts(doorsCmpA) + "</select>" +
+      doorsCmpSide(a) + "</div><div><select class='dr2-sel' id='drCmpB'>" + opts(doorsCmpB) + "</select>" +
+      doorsCmpSide(b) + "</div></div>";
+    $("drBack").addEventListener("click", () => { doorsScreen = "house"; renderDoors(); });
+    $("drCmpA").addEventListener("change", e => { doorsCmpA = e.target.value; renderCompare(); });
+    $("drCmpB").addEventListener("change", e => { doorsCmpB = e.target.value; renderCompare(); });
+  }
+  $("doorsFollowingBtn").onclick = () => { doorsScreen = "following"; renderDoors(); };
+  $("doorsCompareBtn").onclick = () => { doorsScreen = "compare"; renderDoors(); };
 
   // Creative Desk (Dec 6, 2026): Campaign Genres shelf, read from
   // campaign_genres / specimens / specimen_steps. One shared shelf;
@@ -902,7 +1444,7 @@
         }
       }
       const shade = DESK_SHADES[(g.shade_slot - 1) % DESK_SHADES.length];
-      return "<div class='cd-genre'><div class='cd-grow' data-genre='" + g.genre_id + "'><div class='cd-swatch' style='background:" + shade + "'></div>" +
+      return "<div class='cd-genre" + (deskOpenId === g.genre_id ? " open" : "") + "'><div class='cd-grow' data-genre='" + g.genre_id + "'><div class='cd-swatch' style='background:" + shade + "'></div>" +
         "<div class='cd-ghead'><span class='cd-gname'>" + esc(g.name.toUpperCase()) + "</span><span class='cd-gmeta'>" + meta + (deskOpenId === g.genre_id ? " \u25BE" : " \u25B8") + "</span></div></div>" + body + "</div>";
     }).join("");
     list.querySelectorAll("[data-genre]").forEach(el => el.addEventListener("click", () => {
