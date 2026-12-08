@@ -200,6 +200,23 @@
   .fr-src .nm { color:#a87c90; font-weight:700; letter-spacing:1px; text-transform:uppercase; }
   .fr-src .dt { color:#6f6a6c; }
   .fr-foot { text-align:center; font-size:9px; letter-spacing:2.4px; color:#7a6a70; margin-top:12px; text-transform:uppercase; }
+  .dr-seg { display:flex; border:1px solid var(--line); border-radius:9px; overflow:hidden; margin:14px 0 4px; }
+  .dr-seg button { flex:1; border:none; background:#fff; color:#7a6a70; font-size:13px; cursor:pointer; padding:9px 0; width:auto; }
+  .dr-seg button.on { background:var(--plum); color:#fff; font-weight:600; }
+  .dr-cover { font-size:12.5px; line-height:1.5; color:#7a6a70; border:1px solid var(--line); border-radius:9px; padding:9px 12px; margin-top:10px; }
+  .dr-cover b { color:var(--plum); letter-spacing:1px; font-size:10.5px; display:block; margin-bottom:2px; }
+  .dr-counts { font-size:13.5px; line-height:1.55; color:var(--ink); margin-top:12px; }
+  .dr-item { padding:16px 0 14px; }
+  #doorsList .dr-item:not(:first-child) { border-top:1px solid #e9e2e5; }
+  .dr-type { color:#6e2b3f; font-size:11px; font-weight:700; letter-spacing:2px; }
+  .dr-head { font-size:17px; font-weight:700; line-height:1.25; margin-top:5px; }
+  .dr-note { color:#6f6a6c; font-size:14px; line-height:1.45; margin-top:5px; }
+  .dr-meta { margin-top:8px; font-size:12px; color:#6f6a6c; display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .dr-badge { font-size:9.5px; font-weight:700; letter-spacing:1.2px; padding:2px 8px; border-radius:99px; }
+  .dr-badge.conf { background:var(--plum); color:#fff; }
+  .dr-badge.rep { background:#f3e3ea; color:var(--plum); }
+  .dr-settle { margin-top:6px; font-size:12.5px; color:#7a6a70; }
+  .dr-settle b { color:var(--plum); }
   .dropbox { border:1.5px dashed #B784A7; border-radius:10px; padding:10px 12px; margin-top:12px; }
   .wirehead a { color:var(--ink); text-decoration:none; }
   .wiremeta { flex:none; font-size:10px; color:#7a6a70; text-align:right; letter-spacing:.5px; }
@@ -252,6 +269,7 @@
       <button class="tabbtn active" id="tabConcierge">CONCIERGE</button>
       <button class="tabbtn" id="tabFrontRow">FRONT ROW</button>
       <button class="tabbtn" id="tabDesk">CREATIVE DESK</button>
+      <button class="tabbtn" id="tabDoors">DOORS</button>
     </div>
 
     <div id="pageConcierge">
@@ -337,6 +355,19 @@
     </div>
     </div>
 
+    <div id="pageDoors" style="display:none">
+    <div class="card">
+      <div class="fr-label">DOORS</div>
+      <div class="fr-h1">Doors</div>
+      <div class="fr-deck">Openings, closings and moves - a record, taken from the houses' own word first.</div>
+      <div class="dr-seg"><button id="doorsHousePrada" class="on">PRADA GROUP</button><button id="doorsHouseLvmh">LVMH</button></div>
+      <div class="dr-cover" id="doorsCover"></div>
+      <div class="dr-counts" id="doorsCounts"></div>
+      <div id="doorsList"></div>
+      <div class="fr-foot">Mauve - Doors - the ledger, not the model</div>
+    </div>
+    </div>
+
     <div class="muted" style="text-align:center">Mauve - the Concierge is the door.</div>
   </div>
 </div>
@@ -374,6 +405,7 @@
     }
     const v = readView();
     if (v.page === "frontrow") showPage("frontrow");
+    else if (v.page === "doors") showPage("doors");
     else if (v.page === "desk") { deskRestore = { genreId: v.genreId || null, specimenId: v.specimenId || null }; showPage("desk"); }
   }
 
@@ -602,14 +634,20 @@
     saveView({ page: which });
     const fr = which === "frontrow";
     const dk = which === "desk";
-    $("pageConcierge").style.display = (!fr && !dk) ? "block" : "none";
+    const dr = which === "doors";
+    $("pageConcierge").style.display = (!fr && !dk && !dr) ? "block" : "none";
     $("pageFrontRow").style.display = fr ? "block" : "none";
     $("pageCreativeDesk").style.display = dk ? "block" : "none";
-    $("tabConcierge").classList.toggle("active", !fr && !dk);
+    $("pageDoors").style.display = dr ? "block" : "none";
+    $("tabConcierge").classList.toggle("active", !fr && !dk && !dr);
     $("tabFrontRow").classList.toggle("active", fr);
     $("tabDesk").classList.toggle("active", dk);
+    $("tabDoors").classList.toggle("active", dr);
     if (fr) {
       loadWire();
+    }
+    if (dr) {
+      loadDoors();
     }
     if (dk) {
       $("deskSpecimen").style.display = "none";
@@ -629,6 +667,90 @@
   $("tabConcierge").onclick = () => showPage("concierge");
   $("tabFrontRow").onclick = () => showPage("frontrow");
   $("tabDesk").onclick = () => showPage("desk");
+  $("tabDoors").onclick = () => showPage("doors");
+
+  // Doors (Dec 8, 2026, v1): the physical-commitment ledger for two
+  // houses - Prada Group and LVMH - read from doors_doors / doors_moves
+  // / doors_baselines. Counts always state their basis; the two tiers
+  // are never blended; a REPORTED row prints what would settle it.
+  // Nothing here is estimated. The baseline (the house's network total)
+  // is recorded only from the issuer's full results document - until
+  // that lands, the coverage line says so.
+  const DOORS_COVER = {
+    "Prada Group": "Rests on the group's own releases, as held in Front Row. Baseline pending - the network total is recorded from the group's full results document when it lands; the releases held carry no store table. Store locator not yet captured.",
+    "LVMH": "Rests on group documents, as held in Front Row - several items held are notice-grade only, with no body to extract from. Baseline pending - network totals are recorded from the group's full results documents when they land. No house locator baseline in v1."
+  };
+  const DOORS_TYPE = { announced: "ANNOUNCED", hoarding: "HOARDING UP", opened: "OPENED", expanded: "EXPANDED", refit_closed: "REFIT - CLOSED", refit_reopened: "REFIT - REOPENED", relocated: "RELOCATED", seasonal_open: "SEASONAL OPEN", seasonal_close: "SEASONAL CLOSE", popup_opened: "POP-UP OPENED", popup_ended: "POP-UP ENDED", closed_exit: "CLOSED - EXIT", op_converted_direct: "OPERATION - TO DIRECT", op_converted_partner: "OPERATION - TO PARTNER" };
+  let doorsGroup = "Prada Group";
+  function doorsDate(m) {
+    if (!m.move_date) return "Date not stated in the source";
+    const d = new Date(m.move_date + "T00:00:00");
+    if (isNaN(d)) return "Date not stated in the source";
+    if (m.date_precision === "month") return d.toLocaleDateString("en-US", { month: "short", year: "numeric" }) + " (month)";
+    if (m.date_precision === "quarter") return "Q" + (Math.floor(d.getMonth() / 3) + 1) + " " + d.getFullYear() + " (quarter)";
+    if (m.date_precision === "year") return String(d.getFullYear()) + " (year)";
+    const base = d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+    return m.date_precision === "reported" ? base + " - as reported" : base;
+  }
+  async function loadDoors() {
+    const list = $("doorsList"), counts = $("doorsCounts"), cover = $("doorsCover");
+    $("doorsHousePrada").classList.toggle("on", doorsGroup === "Prada Group");
+    $("doorsHouseLvmh").classList.toggle("on", doorsGroup === "LVMH");
+    cover.innerHTML = "<b>COVERAGE</b>" + esc(DOORS_COVER[doorsGroup] || "");
+    counts.innerHTML = "";
+    list.innerHTML = "<div class='muted' style='padding-top:8px'>Reading the ledger...</div>";
+    const { data: sess } = await sb.auth.getSession();
+    if (!sess || !sess.session) {
+      list.innerHTML = "<div class='muted' style='padding-top:8px'>Sign in again to read Doors - your session has lapsed.</div>";
+      return;
+    }
+    const mv = await sb.from("doors_moves").select("*")
+      .eq("group_name", doorsGroup)
+      .order("move_date", { ascending: false, nullsFirst: false })
+      .order("created_at", { ascending: false });
+    if (mv.error) {
+      list.innerHTML = "<div class='muted' style='padding-top:8px'>The ledger could not be read just now - close and reopen Doors to retry.</div>";
+      return;
+    }
+    const dr = await sb.from("doors_doors").select("id, status, format")
+      .eq("group_name", doorsGroup);
+    const bl = await sb.from("doors_baselines").select("total_doors, period_end")
+      .eq("group_name", doorsGroup)
+      .order("period_end", { ascending: false }).limit(1);
+    const moves = mv.data || [], doors = dr.data || [], base = (bl.data || [])[0];
+    const conf = moves.filter(m => m.tier === "confirmed").length;
+    const rep = moves.length - conf;
+    let basis;
+    if (base && base.total_doors != null) {
+      basis = "Network baseline: " + base.total_doors + " doors, per the group's own results document (period ending " + base.period_end + ").";
+    } else if (doors.length) {
+      basis = doors.length + (doors.length === 1 ? " door" : " doors") + " on the ledger - standing doors recorded from the house's own locator.";
+    } else {
+      basis = "No standing-door baseline recorded yet - see Coverage above.";
+    }
+    counts.innerHTML = esc(basis) + "<br>Moves on the ledger: " + moves.length +
+      " - " + conf + " confirmed, " + rep + " reported. The tiers are never blended.";
+    if (!moves.length) {
+      list.innerHTML = "<div class='muted' style='padding-top:8px'>No moves recorded for this house yet - a move is entered only when a document states it.</div>";
+      return;
+    }
+    list.innerHTML = moves.map(m => {
+      const place = [m.venue, m.city, m.country].filter(Boolean).join(", ");
+      const head = m.house + (place ? " - " + place : "");
+      const badge = m.tier === "confirmed"
+        ? "<span class='dr-badge conf'>CONFIRMED</span>"
+        : "<span class='dr-badge rep'>REPORTED</span>";
+      return "<div class='dr-item'>" +
+        "<div class='dr-type'>" + esc(DOORS_TYPE[m.move_type] || m.move_type.toUpperCase()) + "</div>" +
+        "<div class='dr-head'>" + esc(head) + "</div>" +
+        (m.note ? "<div class='dr-note'>" + esc(m.note) + "</div>" : "") +
+        "<div class='dr-meta'>" + badge + "<span>" + esc(doorsDate(m)) + "</span></div>" +
+        (m.tier === "reported" && m.settled_by ? "<div class='dr-settle'><b>Settles on:</b> " + esc(m.settled_by) + "</div>" : "") +
+      "</div>";
+    }).join("");
+  }
+  $("doorsHousePrada").onclick = () => { doorsGroup = "Prada Group"; loadDoors(); };
+  $("doorsHouseLvmh").onclick = () => { doorsGroup = "LVMH"; loadDoors(); };
 
   // Creative Desk (Dec 6, 2026): Campaign Genres shelf, read from
   // campaign_genres / specimens / specimen_steps. One shared shelf;
