@@ -187,15 +187,18 @@
   .cd-stepvid img { width:100%; height:100%; object-fit:cover; display:block; }
   .cd-stepvid .play { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:44px; height:44px; border-radius:50%; border:1.5px solid rgba(255,255,255,.92); background:rgba(13,10,11,.32); color:#fff; display:flex; align-items:center; justify-content:center; font-size:15px; padding-left:3px; }
   .cd-stepvid iframe { width:100%; border:0; display:block; }
-  .hexrail { display:flex; gap:5px; align-items:flex-end; margin:10px 0 8px; }
-  .hexrail .rule { flex:1; border-bottom:2px solid var(--plum); margin-bottom:2px; }
-  .fr-title { font-size:24px; font-weight:700; letter-spacing:2.6px; color:var(--plum); font-family:"Arial Narrow", Arial, sans-serif; }
-  .fr-date { font-size:9.5px; letter-spacing:1.5px; color:#7a6a70; text-align:right; line-height:1.7; text-transform:uppercase; }
-  .fr-kicker { font-size:9.5px; letter-spacing:2px; color:#7a6a70; text-transform:uppercase; }
-  .fr-chip { display:inline-block; font-size:9px; font-weight:700; letter-spacing:1.8px; color:#fff; background:#915F6D; padding:3px 8px; border-radius:3px; }
-  .fr-lead { font-family:Georgia, "Times New Roman", serif; font-size:22px; line-height:1.25; margin-top:9px; }
-  .fr-lead a { color:var(--ink); text-decoration:none; }
-  .fr-meta { font-size:10px; letter-spacing:1.1px; color:#7a6a70; margin-top:6px; text-transform:uppercase; }
+  .fr-label { color:#6e2b3f; font-size:11.5px; font-weight:700; letter-spacing:3px; }
+  .fr-h1 { font-family:Georgia, "Times New Roman", serif; font-size:31px; font-weight:400; line-height:1.1; color:var(--ink); margin-top:6px; }
+  .fr-deck { font-family:Georgia, "Times New Roman", serif; font-style:italic; font-size:15.5px; line-height:1.45; color:#4c4749; margin-top:7px; }
+  .fr-item { padding:18px 0 16px; }
+  #wireList .fr-item:not(:first-child) { border-top:1px solid #e9e2e5; }
+  .fr-cat { color:#6e2b3f; font-size:11px; font-weight:700; letter-spacing:2px; }
+  .fr-head { font-size:18.5px; font-weight:700; line-height:1.25; margin-top:6px; }
+  .fr-head a { color:var(--ink); text-decoration:none; }
+  .fr-stand { color:#6f6a6c; font-size:14.5px; line-height:1.45; margin-top:6px; }
+  .fr-src { margin-top:9px; font-size:12px; }
+  .fr-src .nm { color:#a87c90; font-weight:700; letter-spacing:1px; text-transform:uppercase; }
+  .fr-src .dt { color:#6f6a6c; }
   .fr-foot { text-align:center; font-size:9px; letter-spacing:2.4px; color:#7a6a70; margin-top:12px; text-transform:uppercase; }
   .dropbox { border:1.5px dashed #B784A7; border-radius:10px; padding:10px 12px; margin-top:12px; }
   .wirehead a { color:var(--ink); text-decoration:none; }
@@ -273,12 +276,9 @@
 
     <div id="pageFrontRow" style="display:none">
     <div class="card">
-      <div class="row" style="margin:0; align-items:flex-end">
-        <div class="fr-title">FRONT ROW</div>
-        <div class="fr-date" id="frDate"></div>
-      </div>
-      <div class="hexrail"><span class="hex" style="background:#915F6D"></span><span class="hex" style="background:#857D8C"></span><span class="hex" style="background:#B784A7"></span><span class="hex" style="background:#D473D4"></span><span class="hex" style="background:#E0B0FF"></span><span class="rule"></span></div>
-      <div class="fr-kicker">Primary documents - read in full by the Concierge</div>
+      <div class="fr-label">FRONT ROW</div>
+      <div class="fr-h1">Latest Documents</div>
+      <div class="fr-deck">Releases, filings and notices, published by the houses themselves.</div>
       <div id="wireList"></div>
       <div class="dropbox">
         <div style="display:flex; gap:8px">
@@ -386,21 +386,122 @@
   };
   $("signOut").onclick = async () => { try { sessionStorage.removeItem("mauveView"); } catch (e) {} await sb.auth.signOut(); location.reload(); };
 
-  // Front Row feed (Dec 2, 2026): primary documents from clean_feed,
-  // newest first, hexagon in the next mauve shade beside each title -
-  // the same look as the directory lists. Titles link out to the
-  // document itself. The trade-press radar never appears here.
-  const WIRE_SHADES = ["#915F6D", "#857D8C", "#B784A7", "#D473D4", "#E0B0FF"];
-  const FEED_SOURCE_LABEL = { edgar: "SEC filing", ir: "Company release", federal_register: "Federal Register", crossed: "Primary document", radar_drop: "Dropped document" };
-  const FEED_CAT_LABEL = { earnings_margin: "Earnings", tariffs_trade: "Tariffs & trade", m_and_a: "Deals", leadership: "Leadership", supply_chain: "Supply chain", retail_wholesale: "Retail", compliance: "Compliance" };
+  // Front Row feed (Dec 2, 2026; clean-list restyle Dec 8, 2026):
+  // primary documents from clean_feed, newest first - a plain list:
+  // mauve category label, bold headline linking out to the document
+  // itself, a short standfirst from the document's own opening text,
+  // then the source and date. No filter chips, no lead treatment, no
+  // thumbnails (Jay's ruling, Dec 8, 2026). The trade-press radar
+  // never appears here.
+  const FEED_CAT_LABEL = { earnings_margin: "EARNINGS", m_and_a: "M&A", retail_wholesale: "RETAIL", tariffs_trade: "TARIFFS & TRADE", supply_chain: "SUPPLY CHAIN", leadership: "LEADERSHIP", compliance: "COMPLIANCE", compliance_legal: "COMPLIANCE" };
   const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-  function wireAge(iso) {
+  function wireSource(w) {
+    const n = w.source_name || "";
+    if (w.source_kind === "edgar") return n.replace(/^SEC EDGAR\s*-\s*/i, "") + " - SEC filing";
+    if (w.source_kind === "federal_register") return n;
+    return n.replace(/\s+IR$/, "");
+  }
+  function wireDate(iso) {
     if (!iso) return "";
-    const mins = Math.max(1, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
-    if (mins < 60) return mins + "m ago";
-    const hrs = Math.round(mins / 60);
-    if (hrs < 48) return hrs + "h ago";
-    return Math.round(hrs / 24) + "d ago";
+    const d = new Date(iso);
+    if (isNaN(d)) return "";
+    return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  }
+  // Standfirst: the document's own opening words, at most ~160 chars.
+  // Filing furniture (EX-99.1 exhibit heads, exhibit filenames), page
+  // furniture (navigation runs, "Product Copy link", translate
+  // markers) and the stored title repeated at the head are stripped;
+  // an all-caps headline block at the head is dropped for the prose
+  // behind it. If nothing clean remains, the item runs without one.
+  function wireLede(w) {
+    let s = (w.body_text || "").replace(/[\u200B-\u200D\uFEFF]/g, "").replace(/\s+/g, " ").trim();
+    if (!s) return "";
+    s = s.replace(/^(EX-\d+(\.\d+)?\s+)+/i, "");
+    s = s.replace(/^\S+\.html?\s+/i, "");
+    s = s.replace(/^(EX-\d+(\.\d+)?\s+)+/i, "");
+    s = s.replace(/^Exhibit\s+\d+\.\d+\s+/i, "");
+    const title = (w.title || "").replace(/\s+/g, " ").trim();
+    const keys = [title.toLowerCase()];
+    const colon = title.indexOf(": ");
+    if (colon > 0 && colon < 30) keys.push(title.slice(colon + 2).toLowerCase());
+    // a headline occurrence of the title: near the head and followed
+    // by a fresh sentence, not a mid-sentence mention ("...making
+    // technical corrections to the Harmonized Tariff Schedule of the
+    // United States (HTSUS), as set forth...")
+    const headlineAt = (text, key, limit) => {
+      let from = 0;
+      for (let n = 0; n < 3; n++) {
+        const i = text.toLowerCase().indexOf(key, from);
+        if (i < 0 || i >= limit) return -1;
+        const a = text.slice(i + key.length).trimStart();
+        if (!a || !/^[(,;a-z]/.test(a)) return i;
+        from = i + 1;
+      }
+      return -1;
+    };
+    for (const key of keys) {
+      if (!key) continue;
+      const idx = headlineAt(s, key, 400);
+      if (idx >= 0) {
+        s = s.slice(idx + key.length).trim();
+        const idx2 = headlineAt(s, key, 120);
+        if (idx2 >= 0) s = s.slice(idx2 + key.length).trim();
+        break;
+      }
+    }
+    s = s.replace(/Product Copy link\s*/gi, "")
+         .replace(/\[Translate to [^\]]+\]\s*/gi, "")
+         .replace(/^Press release\s*\|\s*/i, "").trim();
+    if (/skip to|cookie consent|quick links/i.test(s.slice(0, 140))) {
+      // a navigation run at the head: salvage only if the article's
+      // own headline appears further in, else no standfirst
+      let cut = -1, klen = 0;
+      for (const key of keys) {
+        const k = key.slice(0, 40);
+        const i = k ? s.toLowerCase().indexOf(k) : -1;
+        if (i >= 0) { cut = i; klen = k.length; break; }
+      }
+      if (cut < 0) return "";
+      s = s.slice(cut + klen).trim();
+      if (/skip to|cookie consent|quick links/i.test(s.slice(0, 140))) return "";
+    }
+    // drop a leading all-caps headline block (EDGAR exhibits restate
+    // the headline in caps ahead of the prose)
+    for (let k = 0; k < 2; k++) {
+      const m = s.match(/^[^.●]{20,140}([.●]\s+|$)/);
+      if (!m) break;
+      const seg = m[0];
+      const letters = seg.replace(/[^A-Za-z]/g, "");
+      if (letters && letters.replace(/[^A-Z]/g, "").length / letters.length > 0.75 && s.length > seg.length + 30) {
+        s = s.slice(seg.length).trim();
+      } else break;
+    }
+    if (s.includes("●")) {
+      // exhibit bullets: the first segment can be a photo caption -
+      // prefer the first segment that reads as a fact (carries a
+      // number or closes a sentence); join short fact bullets
+      const parts = s.split("●").map(x => x.trim()).filter(Boolean);
+      if (parts.length) {
+        const strong = parts.findIndex(p => p.length >= 20 && (/\d/.test(p) || /[.!?]$/.test(p)));
+        if (strong >= 0) {
+          s = parts[strong];
+          for (let j = strong + 1; j < parts.length && s.length < 40; j++) {
+            const joined = s + " · " + parts[j];
+            if (joined.length > 150) break;
+            s = joined;
+          }
+        } else {
+          s = (parts[0].length >= 40 || parts.length === 1) ? parts[0] : parts[1];
+        }
+      }
+    }
+    s = s.replace(/^[•\-–—\s]+/, "").trim();
+    if (s.length < 30) return "";
+    if (s.length <= 170) return s;
+    const cut = s.slice(0, 160);
+    const sentEnd = cut.lastIndexOf(". ");
+    if (sentEnd > 70) return cut.slice(0, sentEnd + 1).trim();
+    return cut.slice(0, cut.lastIndexOf(" ")).trim();
   }
   async function loadWire() {
     const list = $("wireList");
@@ -414,7 +515,7 @@
       return;
     }
     const { data, error } = await sb.from("clean_feed")
-      .select("source_kind, source_name, title, url, category, published_at, fetched_at")
+      .select("source_kind, source_name, title, url, category, published_at, fetched_at, body_text")
       .order("published_at", { ascending: false, nullsFirst: false })
       .order("fetched_at", { ascending: false }).limit(30);
     if (error) {
@@ -425,20 +526,18 @@
       list.innerHTML = "<div class='muted' style='padding-top:8px'>The feed is quiet - nothing pulled yet.</div>";
       return;
     }
-    const metaLine = (w) => esc(((FEED_SOURCE_LABEL[w.source_kind] || w.source_name) +
-      (w.category && FEED_CAT_LABEL[w.category] ? " - " + FEED_CAT_LABEL[w.category] : "") +
-      " - " + (w.published_at ? wireAge(w.published_at) : "UNDATED")).toUpperCase());
-    const lead = data[0];
-    let out = "<div style='margin-top:14px'><span class='fr-chip'>THE LEAD</span>" +
-      "<div class='fr-lead'><a href='" + esc(lead.url) + "' target='_blank' rel='noopener'>" + esc(lead.title) + "</a></div>" +
-      "<div class='fr-meta'>" + metaLine(lead) + "</div></div>";
-    out += data.slice(1).map((w, i) =>
-      "<div class='wirerow'>" +
-        "<div class='hex' style='background:" + WIRE_SHADES[(i + 1) % 5] + "'></div>" +
-        "<div style='flex:1; min-width:0'><div class='wirehead'><a href='" + esc(w.url) + "' target='_blank' rel='noopener'>" + esc(w.title) + "</a></div>" +
-        "<div class='fr-meta'>" + metaLine(w) + "</div></div>" +
-      "</div>").join("");
-    list.innerHTML = out;
+    list.innerHTML = data.map(w => {
+      const cat = w.category ? (FEED_CAT_LABEL[w.category] || w.category.replace(/_/g, " ").toUpperCase()) : "";
+      const lede = wireLede(w);
+      const dt = wireDate(w.published_at);
+      return "<div class='fr-item'>" +
+        (cat ? "<div class='fr-cat'>" + esc(cat) + "</div>" : "") +
+        "<div class='fr-head'><a href='" + esc(w.url) + "' target='_blank' rel='noopener'>" + esc(w.title) + "</a></div>" +
+        (lede ? "<div class='fr-stand'>" + esc(lede) + "</div>" : "") +
+        "<div class='fr-src'><span class='nm'>" + esc(wireSource(w)) + "</span>" +
+        (dt ? "<span class='dt'> &nbsp;·&nbsp; " + esc(dt) + "</span>" : "") + "</div>" +
+      "</div>";
+    }).join("");
   }
   $("dropBtn").onclick = async () => {
     const msg = $("dropMsg");
@@ -474,9 +573,6 @@
     $("tabFrontRow").classList.toggle("active", fr);
     $("tabDesk").classList.toggle("active", dk);
     if (fr) {
-      const now = new Date();
-      $("frDate").innerHTML = now.toLocaleDateString("en-US", { weekday: "long" }) + "<br>" +
-        now.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
       loadWire();
     }
     if (dk) {
