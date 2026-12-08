@@ -397,7 +397,22 @@
   const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   function wireSource(w) {
     const n = w.source_name || "";
-    if (w.source_kind === "edgar") return n.replace(/^SEC EDGAR\s*-\s*/i, "") + " - SEC filing";
+    if (w.source_kind === "edgar") {
+      // Jay's ruling (Dec 8, 2026): the byline is the company name
+      // plain - no "SEC filing" tag, and the EDGAR legal-form tail
+      // ("/DE/", "INC.", "LTD." and kin) comes off the end. Only the
+      // trailing tail is touched, and only on EDGAR bylines;
+      // company-release bylines keep their names exactly as held.
+      let name = n.replace(/^SEC EDGAR\s*-\s*/i, "").trim();
+      let prev = "";
+      while (name !== prev) {
+        prev = name;
+        name = name.replace(/\s*\/[A-Za-z]{1,3}\/\s*$/, "")
+                   .replace(/[,\s]+(INC\.?|LTD\.?|LLC|CORP\.?|CO\.?)$/i, "")
+                   .replace(/[,\s]+$/, "").trim();
+      }
+      return name;
+    }
     if (w.source_kind === "federal_register") return n;
     return n.replace(/\s+IR$/, "");
   }
@@ -507,11 +522,22 @@
     }
     s = s.replace(/^[•\-–—\s]+/, "").trim();
     if (s.length < 30) return "";
-    if (s.length <= 170) return s;
-    const cut = s.slice(0, 160);
-    const sentEnd = cut.lastIndexOf(". ");
-    if (sentEnd > 70) return cut.slice(0, sentEnd + 1).trim();
-    return cut.slice(0, cut.lastIndexOf(" ")).trim();
+    let out = s;
+    if (s.length > 170) {
+      const cut = s.slice(0, 160);
+      const sentEnd = cut.lastIndexOf(". ");
+      out = sentEnd > 70 ? cut.slice(0, sentEnd + 1).trim() : cut.slice(0, cut.lastIndexOf(" ")).trim();
+    }
+    // Jay's guard (Dec 8, 2026), applied to the finished candidate:
+    // it must open on a real sentence start. A lowercase or mid-word
+    // opening means the cleaner cut into a word or stitched
+    // fragments (the Zalando standfirst that began "ogether data
+    // and inspiration..."); page furniture surviving inside the
+    // candidate disqualifies it too. Either way the item runs with
+    // no standfirst rather than a broken one.
+    if (!/^[A-Z0-9"“'‘(]/.test(out)) return "";
+    if (/skip to|cookie consent|quick links|all rights reserved/i.test(out)) return "";
+    return out;
   }
   async function loadWire() {
     const list = $("wireList");
