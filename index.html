@@ -390,7 +390,7 @@
   // primary documents from clean_feed, newest first - a plain list:
   // mauve category label, bold headline linking out to the document
   // itself, a short standfirst from the document's own opening text,
-  // then the source and date. No filter chips, no lead treatment, no
+  // then the source and the age in words. No filter chips, no lead treatment, no
   // thumbnails (Jay's ruling, Dec 8, 2026). The trade-press radar
   // never appears here.
   const FEED_CAT_LABEL = { earnings_margin: "EARNINGS", m_and_a: "M&A", retail_wholesale: "RETAIL", tariffs_trade: "TARIFFS & TRADE", supply_chain: "SUPPLY CHAIN", leadership: "LEADERSHIP", compliance: "COMPLIANCE", compliance_legal: "COMPLIANCE" };
@@ -401,10 +401,20 @@
     if (w.source_kind === "federal_register") return n;
     return n.replace(/\s+IR$/, "");
   }
-  function wireDate(iso) {
+  // Byline timing (Jay's ruling, Dec 8, 2026): the age written out in
+  // words, FashionUnited-style - "7 hours ago", "5 days ago" - on the
+  // same published_at basis the pre-restyle wireAge used. Beyond 30
+  // days the calendar date stands instead.
+  function wireAge(iso) {
     if (!iso) return "";
     const d = new Date(iso);
     if (isNaN(d)) return "";
+    const mins = Math.max(1, Math.round((Date.now() - d.getTime()) / 60000));
+    if (mins < 60) return "just now";
+    const hrs = Math.round(mins / 60);
+    if (hrs < 24) return hrs + (hrs === 1 ? " hour ago" : " hours ago");
+    const days = Math.round(hrs / 24);
+    if (days < 30) return days + (days === 1 ? " day ago" : " days ago");
     return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
   }
   // Standfirst: the document's own opening words, at most ~160 chars.
@@ -529,7 +539,7 @@
     list.innerHTML = data.map(w => {
       const cat = w.category ? (FEED_CAT_LABEL[w.category] || w.category.replace(/_/g, " ").toUpperCase()) : "";
       const lede = wireLede(w);
-      const dt = wireDate(w.published_at);
+      const dt = wireAge(w.published_at);
       return "<div class='fr-item'>" +
         (cat ? "<div class='fr-cat'>" + esc(cat) + "</div>" : "") +
         "<div class='fr-head'><a href='" + esc(w.url) + "' target='_blank' rel='noopener'>" + esc(w.title) + "</a></div>" +
