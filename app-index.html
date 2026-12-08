@@ -212,9 +212,9 @@
   .fr-pad { padding-left:16px; padding-right:16px; }
   #wireList > .muted { padding-left:16px; padding-right:16px; }
   .fr-card .dropbox { margin-left:16px; margin-right:16px; }
-  .fr-field { background:#93395a; color:#fff; text-align:center; padding:28px 14px 24px; }
+  .fr-field { background:#887095; color:#fff; text-align:center; padding:28px 14px 24px; }
   .fr-field .nm { font-size:30px; font-weight:900; letter-spacing:1px; line-height:1.08; text-transform:uppercase; }
-  .fr-field .sub { margin-top:9px; font-size:10.5px; font-weight:700; letter-spacing:2.2px; color:#e8ccd6; text-transform:uppercase; }
+  .fr-field .sub { margin-top:9px; font-size:10.5px; font-weight:700; letter-spacing:2.2px; color:#efe9f4; text-transform:uppercase; }
   .fr-lead .fr-pad { padding-top:16px; }
   .fr-leadhead { font-size:19px; font-weight:900; line-height:1.14; text-transform:uppercase; margin-top:7px; }
   .fr-leadhead a { color:var(--ink); text-decoration:none; }
@@ -768,10 +768,11 @@
       const cat = w.category ? (FEED_CAT_LABEL[w.category] || w.category.replace(/_/g, " ").toUpperCase()) : "";
       const lede = wireLede(w);
       const dt = wireAge(w.published_at);
-      // Bar rhythm (Jay, Dec 8): black, skip, yellow - repeating,
-      // so the page never stacks black bars in a row.
-      const bar = (i % 3 === 1) ? "" :
-        "<a class='fr-bar" + (i % 3 === 2 ? " fr-bar-y" : "") + "' href='" + esc(w.url) + "' target='_blank' rel='noopener'>" + frBarLabel(w) + "</a>";
+      // Bars (Jay, Dec 8, final): NO black READ bars anywhere. The
+      // lead is bar-less; the regular stories run skip, skip, yellow
+      // - one yellow READ bar every third story, the rest quiet.
+      const bar = (i > 0 && (i - 1) % 3 === 2) ?
+        "<a class='fr-bar fr-bar-y' href='" + esc(w.url) + "' target='_blank' rel='noopener'>" + frBarLabel(w) + "</a>" : "";
       if (i === 0) {
         // The lead: the source as poster type on the rich-mauve
         // field, then label, poster headline and standfirst on
