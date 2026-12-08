@@ -220,6 +220,9 @@
   .fr-leadhead a { color:var(--ink); text-decoration:none; }
   .fr-bar { display:block; background:#000; color:#fff; text-align:center; font-weight:800; letter-spacing:1.8px; font-size:12.5px; padding:12px 10px; text-decoration:none; margin-top:18px; }
   .fr-bar-y { background:#ffd400; color:#000; }
+  .fr-bar-mg { background:#c62c9e; color:#fff; }
+  .fr-bar-mint { background:#a4ffdc; color:#000; }
+  .fr-bar-ice { background:#d6edfa; color:#000; }
   .fr-footblock { padding:30px 16px 4px; }
   .fr-signup-line { font-size:16.5px; font-weight:800; color:var(--ink); }
   .fr-signup input { width:100%; box-sizing:border-box; border:1px solid #b9b0b4; border-radius:0; padding:11px 12px; font-size:14px; margin:12px 0 0; }
@@ -764,15 +767,18 @@
       list.innerHTML = "<div class='muted' style='padding-top:8px'>The feed is quiet - nothing pulled yet.</div>";
       return;
     }
+    const FR_BAR_CLASSES = ["fr-bar-y", "fr-bar-mg", "fr-bar-mint", "fr-bar-ice"];
+    let frBarCount = 0;
     list.innerHTML = data.map((w, i) => {
       const cat = w.category ? (FEED_CAT_LABEL[w.category] || w.category.replace(/_/g, " ").toUpperCase()) : "";
       const lede = wireLede(w);
       const dt = wireAge(w.published_at);
-      // Bars (Jay, Dec 8, final): NO black READ bars anywhere. The
-      // lead is bar-less; the regular stories run skip, skip, yellow
-      // - one yellow READ bar every third story, the rest quiet.
+      // Bars (Jay, Dec 8, final): NO black READ bars. Stories stay
+      // normal and quiet; every third story gets one coloured bar,
+      // the colour rotating through the Marc Jacobs palette saved
+      // Dec 8 - yellow, magenta, mint, ice blue.
       const bar = (i > 0 && (i - 1) % 3 === 2) ?
-        "<a class='fr-bar fr-bar-y' href='" + esc(w.url) + "' target='_blank' rel='noopener'>" + frBarLabel(w) + "</a>" : "";
+        "<a class='fr-bar " + FR_BAR_CLASSES[frBarCount++ % FR_BAR_CLASSES.length] + "' href='" + esc(w.url) + "' target='_blank' rel='noopener'>" + frBarLabel(w) + "</a>" : "";
       if (i === 0) {
         // The lead: the source as poster type on the rich-mauve
         // field, then label, poster headline and standfirst on
