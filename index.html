@@ -59,6 +59,7 @@
   .pdfbtn { margin-top:9px; padding:5px 13px; font-size:12.5px; font-weight:600; border-radius:999px;
     background:#fff; color:var(--plum); border:1px solid var(--line); width:auto; }
   .pdfbtn:disabled { opacity:.55; }
+  .msg.reportcard { border:1.5px solid var(--plum); background:#fdf8fa; box-shadow:0 1px 5px rgba(90,30,60,.10); }
   .doorcard { display:flex; flex-wrap:wrap; gap:6px; align-items:center; background:#fff; border:1px solid var(--line); border-left:4px solid var(--plum); border-radius:8px; padding:7px 10px; margin-bottom:10px; }
   .dc-name { font-weight:700; color:var(--plum); letter-spacing:.02em; margin-right:2px; }
   .dc-tag { font-size:12px; background:#fff; border:1px solid var(--line); border-radius:999px; padding:2px 8px; color:var(--plum); white-space:nowrap; }
@@ -1874,7 +1875,7 @@
             addMsg("me", p.q);
             el = addMsg("bot", "");
           }
-          renderBot(el, row.reply, {});
+          renderBot(el, row.reply, { restored: true });
           chatHistory.push({ role: "user", text: p.q }, { role: "model", text: row.reply });
           settledPending.add(p.id);
           pendingWaiters.delete(p.id);
@@ -2146,6 +2147,7 @@
       openAnsMenu(el);
     });
   }
+  let lastReport = null; // the last served store report { text, name, btn, el } - the export trigger's target
   function renderBot(el, text, opts) {
     opts = opts || {};
     loadDoorNames();
@@ -2174,6 +2176,22 @@
       $("chatLog").scrollTop = $("chatLog").scrollHeight;
       return;
     }
+    // Report card + export trigger (Dec 9, 2026, Concierge v184):
+    // a served store report carries [[report: name=...]] just under
+    // its card - the answer renders as a report card with its own
+    // Save as PDF control. A follow-up export ask carries
+    // [[export-report]] - the export fires on the last served
+    // report; there is no button to hunt for. Any model-typed
+    // "Tap Save as PDF" line is stripped here too (the generic
+    // button it named was retired Dec 2, 2026).
+    let reportSpec = null, exportTrigger = false;
+    const rpm = text.match(/\[\[report:\s*name=([^\]]+?)\s*\]\]/i);
+    if (rpm) reportSpec = { name: rpm[1].trim() };
+    if (/\[\[export-report\]\]/i.test(text)) exportTrigger = true;
+    const rawText = text.replace(/\[\[report:[^\]]*\]\]/gi, "").replace(/\[\[export-report\]\]/gi, "")
+      .replace(/\n*[^\n]*\bTap\s+(\*\*)?Save as PDF(\*\*)?[^\n]*$/i, "")
+      .replace(/^[ \t]*Tap[^\n]*Save as PDF[^\n]*$/gim, "").trim();
+    el._fullText = rawText;
     // Directory answers carry a hidden [[lead-sheet: ...]] marker:
     // the legacy lane form [[lead-sheet: <lane-slug>]] (Concierge
     // v100) or the filter form [[lead-sheet: country=JP;
@@ -2185,7 +2203,7 @@
     // button is gone (Jay, Dec 2, 2026): a PDF of a conversational
     // reply was a trap - it exported the chat bubble, not the list
     // the answer offered.
-    let displayText = text;
+    let displayText = rawText;
     // Terminal card (Dec 5, 2026): the Concierge prepends a
     // code-built status line to single-door answers (function
     // v132). When the first line matches that exact shape, lift it
@@ -2251,8 +2269,8 @@
       }
     }
     let leadSpec = null;
-    const lm = text.match(/\[\[lead-sheet:\s*([^\]]+?)\s*\]\]/i);
-    if (lm) { leadSpec = parseLeadSpec(lm[1]); if (leadSpec) displayText = text.replace(lm[0], "").trim(); }
+    const lm = rawText.match(/\[\[lead-sheet:\s*([^\]]+?)\s*\]\]/i);
+    if (lm) { leadSpec = parseLeadSpec(lm[1]); if (leadSpec) displayText = rawText.replace(lm[0], "").trim(); }
     // Creative Desk pointer (Dec 7, 2026): a [[desk: genre=...;
     // specimen=...]] marker (Concierge v141 - the answer pointed
     // at a campaign whose rollout and playbook live on the desk)
@@ -2313,6 +2331,16 @@
       el.appendChild(document.createElement("br"));
       el.appendChild(db);
     }
+    if (reportSpec || leadSpec) el.classList.add("reportcard");
+    if (reportSpec) {
+      const rb = document.createElement("button");
+      rb.className = "pdfbtn"; rb.textContent = "Save as PDF";
+      rb.title = "Builds the PDF of this report and files a copy in your vault";
+      rb.onclick = () => exportPdf(rawText, rb);
+      el.appendChild(document.createElement("br"));
+      el.appendChild(rb);
+      lastReport = { text: rawText, name: reportSpec.name, btn: rb, el: el };
+    }
     el._ansText = displayText;
     el._ansActions = !opts.noCopy;
     if (!opts.noCopy) {
@@ -2323,6 +2351,22 @@
       cb.onclick = () => copyAnswerText(displayText, cb);
       el.appendChild(document.createElement("br"));
       el.appendChild(cb);
+    }
+    if (exportTrigger && !opts.restored) {
+      // Fire on the last served report in this conversation. A
+      // report served before the card existed (a "Store Report:"
+      // answer) is found by its heading. If there is no report at
+      // all, say so plainly - never point at a control.
+      let target = (lastReport && document.contains(lastReport.el)) ? lastReport : null;
+      if (!target) {
+        const bubbles = $("chatLog").querySelectorAll(".msg.bot");
+        for (let i = bubbles.length - 1; i >= 0; i--) {
+          const ft = bubbles[i]._fullText || bubbles[i]._ansText || "";
+          if (/Store Report:/.test(ft)) { target = { text: ft, btn: null }; break; }
+        }
+      }
+      if (target) { exportPdf(target.text, target.btn || null); }
+      else { addMsg("bot", "There is no report in this conversation to export yet - ask for the report first, and it will come as a card with its PDF."); }
     }
     $("chatLog").scrollTop = $("chatLog").scrollHeight;
   }
@@ -2811,8 +2855,8 @@ async function buildReportPdf(PDFLib, rawText, subtitle) {
   }
   async function exportPdf(text, btn) {
     if (!window.PDFLib) { addMsg("bot", "The PDF maker could not load just now - try again in a moment."); return; }
-    const oldLabel = btn.textContent;
-    btn.disabled = true; btn.textContent = "Preparing...";
+    const oldLabel = btn ? btn.textContent : "";
+    if (btn) { btn.disabled = true; btn.textContent = "Preparing..."; }
     try {
       const url = await makePdfUrl(text);
       const d = addMsg("bot", "");
@@ -2822,7 +2866,7 @@ async function buildReportPdf(PDFLib, rawText, subtitle) {
     } catch (e) {
       addMsg("bot", "The PDF did not render this time - try again in a moment.");
     }
-    btn.disabled = false; btn.textContent = oldLabel;
+    if (btn) { btn.disabled = false; btn.textContent = oldLabel; }
   }
 
   // Lead Sheet export (Dec 2, 2026): the sheet is generated from the
@@ -2901,6 +2945,31 @@ async function buildReportPdf(PDFLib, rawText, subtitle) {
     out.sort((a, b) => (((ord.get(a.door_id) ?? 99) - (ord.get(b.door_id) ?? 99)) || ((b.anchor_overlap_count || 0) - (a.anchor_overlap_count || 0))));
     return out;
   }
+  // Lane presence in words (Dec 9, 2026, Jay's ruling): the lane's
+  // name, the lead marked, the anchor brands carried; one or two
+  // anchors is a light presence. Counts and percentages stay in
+  // the data - they never print on a sheet.
+  function sheetLaneLine(x, isLead, markUnverified) {
+    const names = (x.anchors_observed || []).join(", ");
+    let s = "- " + (x.lane_name || x.lane_slug);
+    if (isLead) s += " - lead lane" + (names ? " - " + names : "");
+    else if ((x.anchor_overlap_count || 0) >= 3) s += names ? " - " + names : "";
+    else s += " - a light presence" + (names ? ": " + names : "");
+    if (markUnverified && "score_verified_at" in x && !x.score_verified_at) s += " (score unverified)";
+    return s;
+  }
+  function sheetLaneLines(rs, markUnverified) {
+    const sorted = [...rs].sort((a, b) => (b.anchor_overlap_count || 0) - (a.anchor_overlap_count || 0));
+    const out = [];
+    let leadUsed = false;
+    sorted.forEach((x) => {
+      if (!x.lane_slug) return;
+      const isLead = !leadUsed && (x.anchor_overlap_count || 0) >= 3;
+      if (isLead) leadUsed = true;
+      out.push(sheetLaneLine(x, isLead, markUnverified));
+    });
+    return out;
+  }
   function leadSheetDocChosen(rows, spec) {
     const byDoor = new Map();
     rows.forEach((r) => { if (!byDoor.has(r.door_id)) byDoor.set(r.door_id, []); byDoor.get(r.door_id).push(r); });
@@ -2913,9 +2982,7 @@ async function buildReportPdf(PDFLib, rawText, subtitle) {
       const r = rs[0];
       lines.push("### " + r.name + (r.city ? " - " + r.city : "") + (r.country ? ", " + r.country : ""));
       if (r.status && r.status !== "active") lines.push("- Status: " + (r.status === "verify" ? "unconfirmed - still being checked" : r.status));
-      rs.forEach((x) => { if (x.lane_slug) lines.push("- " + (x.lane_name || x.lane_slug) + " depth: " + x.anchor_overlap_count + " of " + x.lane_anchor_total + " (" + Math.round((x.overlap_pct || 0) * 100) + "%)" + (x.score_verified_at ? "" : " (score unverified)")); });
-      const stocks = [...new Set(rs.flatMap((x) => x.anchors_observed || []))];
-      if (stocks.length) lines.push("- Stocks: " + stocks.join(", "));
+      sheetLaneLines(rs, true).forEach((l) => lines.push(l));
       lines.push("- Type: " + String(r.channel || "").replace(/_/g, " ") + (r.scale ? " / " + String(r.scale).replace(/_/g, " ") : ""));
       if (r.address) lines.push("- Address: " + r.address);
       lines.push("- Phone: " + (r.phone || "not published"));
@@ -2997,9 +3064,7 @@ async function buildReportPdf(PDFLib, rawText, subtitle) {
     doors.forEach((rs) => {
       const r = rs[0];
       lines.push("### " + r.name + (r.city ? " - " + r.city : "") + (r.country ? ", " + r.country : ""));
-      rs.forEach((x) => { lines.push("- " + (x.lane_name || x.lane_slug) + " depth: " + x.anchor_overlap_count + " of " + x.lane_anchor_total + " (" + Math.round((x.overlap_pct || 0) * 100) + "%)"); });
-      const stocks = [...new Set(rs.flatMap((x) => x.anchors_observed || []))];
-      if (stocks.length) lines.push("- Stocks: " + stocks.join(", "));
+      sheetLaneLines(rs, false).forEach((l) => lines.push(l));
       lines.push("- Type: " + String(r.channel || "").replace(/_/g, " ") + (r.scale ? " / " + String(r.scale).replace(/_/g, " ") : ""));
       if (r.address) lines.push("- Address: " + r.address);
       lines.push("- Phone: " + (r.phone || "not published"));
@@ -3020,11 +3085,10 @@ async function buildReportPdf(PDFLib, rawText, subtitle) {
     const lines = [];
     lines.push("# " + (r0.lane_name || "Stockist") + " - Lead Sheet");
     lines.push("[[cards]]");
-    lines.push("Verdict: " + rows.length + " active doors in this lane, ranked by anchor-brand overlap (of " + r0.lane_anchor_total + " anchors). Leads from public sources - not recommendations.");
+    lines.push("Verdict: " + rows.length + " active doors in this lane, ranked by anchor-brand overlap. Leads from public sources - not recommendations.");
     rows.forEach((r) => {
       lines.push("### " + r.name + (r.city ? " - " + r.city : "") + (r.country ? ", " + r.country : ""));
-      lines.push("- Lane depth: " + r.anchor_overlap_count + " of " + r.lane_anchor_total + " (" + Math.round((r.overlap_pct || 0) * 100) + "%)");
-      if (r.anchors_observed && r.anchors_observed.length) lines.push("- Stocks: " + r.anchors_observed.join(", "));
+      lines.push(sheetLaneLine(r, false, false));
       lines.push("- Type: " + String(r.channel || "").replace(/_/g, " ") + (r.scale ? " / " + String(r.scale).replace(/_/g, " ") : ""));
       if (r.address) lines.push("- Address: " + r.address);
       lines.push("- Phone: " + (r.phone || "not published"));
@@ -3041,11 +3105,13 @@ async function buildReportPdf(PDFLib, rawText, subtitle) {
   }
   function leadSheetCsv(rows) {
     const esc = (v) => '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"';
-    const head = ["Name", "City", "Country", "Channel", "Scale", "Lane", "Overlap", "Of", "Overlap %", "Stocks", "Address", "Phone", "Website", "Email", "Social", "Commercial model", "Checked", "Counterparty warning"];
+    const head = ["Name", "City", "Country", "Channel", "Scale", "Lane", "Lane presence", "Stocks", "Address", "Phone", "Website", "Email", "Social", "Commercial model", "Checked", "Counterparty warning"];
     const out = [head.join(",")];
+    const presence = new Map();
+    { const byDoor = new Map(); rows.forEach((r) => { if (!byDoor.has(r.door_id)) byDoor.set(r.door_id, []); byDoor.get(r.door_id).push(r); });
+      byDoor.forEach((rs, id) => { const top = [...rs].sort((a, b) => (b.anchor_overlap_count || 0) - (a.anchor_overlap_count || 0))[0]; if (top && (top.anchor_overlap_count || 0) >= 3) presence.set(id, top.lane_slug); }); }
     rows.forEach((r) => {
-      out.push([r.name, r.city, r.country, r.channel, r.scale, r.lane_name, r.anchor_overlap_count, r.lane_anchor_total,
-        Math.round((r.overlap_pct || 0) * 100) + "%", (r.anchors_observed || []).join("; "), r.address,
+      out.push([r.name, r.city, r.country, r.channel, r.scale, r.lane_name, presence.get(r.door_id) === r.lane_slug ? "lead lane" : ((r.anchor_overlap_count || 0) >= 3 ? "established" : "light presence"), (r.anchors_observed || []).join("; "), r.address,
         r.phone || "not published", r.website || "not published", r.email || "not published", r.social,
         r.commercial_model, r.last_verified_at, r.counterparty_warning || ""].map(esc).join(","));
     });
