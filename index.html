@@ -1627,7 +1627,7 @@
         }
       }
       const shade = DESK_SHADES[(g.shade_slot - 1) % DESK_SHADES.length];
-      return "<div class='cd-genre" + (deskOpenId === g.genre_id ? " open" : "") + "'><div class='cd-grow' data-genre='" + g.genre_id + "'><div class='cd-swatch' style='background:" + shade + "'></div>" +
+      return "<div class='cd-genre" + (deskOpenId === g.genre_id ? " open" : "") + "'><div class='cd-grow' data-genre='" + g.genre_id + "'>" +
         "<div class='cd-ghead'><span class='cd-gname'>" + esc(g.name.toUpperCase()) + "</span><span class='cd-gmeta'>" + meta + (deskOpenId === g.genre_id ? " \u25BE" : " \u25B8") + "</span></div></div>" + body + "</div>";
     }).join("");
     list.querySelectorAll("[data-genre]").forEach(el => el.addEventListener("click", () => {
