@@ -1962,9 +1962,55 @@
     if (document.visibilityState === "visible") checkMailbox();
   });
   function escT(t) { return t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+  // Clickable contacts (Jay, Dec 10, 2026): @dressboston opens their
+  // Instagram; likewise emails, phones and bare store domains in
+  // Concierge answers and code-rendered cards (both render through
+  // mdHtml -> mdInline -> here). Input is already HTML-escaped by
+  // escT; tags mdInline inserted (<strong>) are split out and never
+  // touched, and no link exists yet at this point, so nothing can
+  // nest. Backtick code spans were stripped by mdInline before this
+  // runs, so there is no code to protect. One alternation, leftmost
+  // match wins: URL before domain, email before @handle, so the @ in
+  // shop@dressboston.com can never become an Instagram link. Every
+  // charset excludes quotes, angle brackets and whitespace, so a
+  // match cannot break out of href. Trailing sentence punctuation
+  // stays outside the link. A handle named for another platform
+  // ("@x on TikTok") is left plain rather than sent to Instagram.
   function linkify(h) {
-    return h.replace(/https:\/\/[^\s<"']+/g, (u) =>
-      '<a href="' + u + '" target="_blank" rel="noopener">' + u + "</a>");
+    var RE = /(https?:\/\/[^\s<>"']+)|([A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)|(\+?1[\s.-]?\(\d{3}\)\s?\d{3}[-.]\d{4}|\(\d{3}\)\s?\d{3}[-.]\d{4}|\+\d{1,3}[\s.-]\d[\d\s.-]{6,}\d|\b\d{3}[-.]\d{3}[-.]\d{4}\b)|(@[A-Za-z0-9_](?:[A-Za-z0-9_.]*[A-Za-z0-9_])?)|(\b(?:[A-Za-z0-9-]+\.)+(?:com|co|org|net|io|store|shop|fr|it|de|es|nl|be|ch|at|ie|ca|au|jp|kr|ae|uk|us|se|dk|no|pt|gr|tr|mx|br|in|sg|hk)(?:\/[^\s<>"']*)?)/gi;
+    function splitTail(m) {
+      var tail = "";
+      while (m && /[.,;:!?]$/.test(m)) { tail = m.slice(-1) + tail; m = m.slice(0, -1); }
+      while (m && /[)\]]$/.test(m) && (m.split(")").length > m.split("(").length || m.split("]").length > m.split("[").length)) {
+        tail = m.slice(-1) + tail; m = m.slice(0, -1);
+      }
+      return [m, tail];
+    }
+    return h.split(/(<[^>]+>)/g).map(function (part) {
+      if (!part || part.charAt(0) === "<") return part;
+      return part.replace(RE, function (m, url, email, phone, handle, domain, off, str) {
+        var st = splitTail(m), t = st[0], tail = st[1];
+        if (!t) return m;
+        if (url) return '<a href="' + t + '" target="_blank" rel="noopener">' + t + "</a>" + tail;
+        if (email) return '<a href="mailto:' + t + '">' + t + "</a>" + tail;
+        if (phone) {
+          var d = t.replace(/[^\d+]/g, "");
+          if (d.replace(/\D/g, "").length < 10) return m;
+          return '<a href="tel:' + d + '">' + t + "</a>" + tail;
+        }
+        if (handle) {
+          var after = str.slice(off + m.length, off + m.length + 24);
+          if (/^\s+on\s+(tiktok|threads|x\b|twitter|pinterest|youtube|substack)/i.test(after)) return m;
+          if (off > 0 && /[A-Za-z0-9._%+-]/.test(str.charAt(off - 1))) return m;
+          return '<a href="https://instagram.com/' + t.slice(1) + '" target="_blank" rel="noopener">' + t + "</a>" + tail;
+        }
+        if (domain) {
+          if (off > 0 && /[@\w/.-]/.test(str.charAt(off - 1))) return m;
+          return '<a href="https://' + t + '" target="_blank" rel="noopener">' + t + "</a>" + tail;
+        }
+        return m;
+      });
+    }).join("");
   }
   function mdInline(s) {
     let h = escT(s);
