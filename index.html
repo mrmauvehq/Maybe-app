@@ -80,6 +80,14 @@
   .copybtn { margin-top:9px; padding:3px 11px; font-size:11.5px; font-weight:600; border-radius:999px;
     background:none; color:var(--plum); border:1px solid var(--line); width:auto; opacity:.8; }
   .msg.bot.pressing { -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; background:#f4eff1; }
+  .msg .stream-status { display:flex; align-items:center; gap:8px; margin-top:6px;
+    font-size:13px; color:var(--plum); opacity:.85; }
+  .msg .stream-status:first-child { margin-top:0; }
+  .msg .stream-status::before { content:""; flex:none; width:7px; height:7px;
+    border-radius:50%; background:var(--plum); animation:streamPulse 1.2s ease-in-out infinite; }
+  .msg .stream-note { margin-top:8px; font-size:12.5px; opacity:.65; }
+  @keyframes streamPulse { 0%,100% { opacity:.25; } 50% { opacity:1; } }
+  @media (prefers-reduced-motion: reduce) { .msg .stream-status::before { animation:none; } }
   .ansmenu { position:fixed; z-index:999; min-width:180px; background:#fff; border:1px solid var(--line);
     border-radius:14px; box-shadow:0 8px 28px rgba(109,46,70,.18); padding:6px 0; }
   .ansmenu button { display:block; width:100%; background:none; border:none; color:var(--ink);
@@ -577,10 +585,11 @@
 </div>
 
 <script>
-  const sb = window.supabase.createClient(
-    "https://fkehodlaxbdtpeifkzcg.supabase.co",
-    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZrZWhvZGxheGJkdHBlaWZremNnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3MjkzNjQsImV4cCI6MjExMTMwNTM2NH0.YOaeb58PqQPUgLfEeg4dghO_kz_JR_bON3O38dL3p2A"
-  );
+  // Named so the v190 streaming fetch and supabase-js share one
+  // copy of each value - the fetch must send the same apikey.
+  const SB_URL = "https://fkehodlaxbdtpeifkzcg.supabase.co";
+  const SB_ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZrZWhvZGxheGJkdHBlaWZremNnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3MjkzNjQsImV4cCI6MjExMTMwNTM2NH0.YOaeb58PqQPUgLfEeg4dghO_kz_JR_bON3O38dL3p2A";
+  const sb = window.supabase.createClient(SB_URL, SB_ANON);
   const $ = id => document.getElementById(id);
   const money = n => "$" + Number(n).toLocaleString("en-US", {minimumFractionDigits: 2, maximumFractionDigits: 2});
 
@@ -1869,6 +1878,7 @@
   }
   let mailboxBusy = false;
   const inFlight = new Set();
+  const streamLive = new Map(); // request_id -> last stream byte time (v190)
   async function checkMailbox() {
     const pend = loadPending();
     if (!pend.length) { syncPendingPoller(); return; }
@@ -1930,7 +1940,14 @@
           releaseSendLock(p.id);
           continue;
         }
-        if (Date.now() - (p.ts || 0) > PENDING_STALE_MS) failPending(p);
+        // A healthy stream can run past 90 seconds (v190): while
+        // bytes are still arriving for this id, never paint a Retry
+        // button over live text. The stream watchdog clears the
+        // entry if the connection goes silent, so this cannot
+        // shield a dead run for long. A finished mailbox row above
+        // still delivers immediately, stream or no stream.
+        if (Date.now() - (p.ts || 0) > PENDING_STALE_MS
+          && !(inFlight.has(p.id) && streamLive.has(p.id))) failPending(p);
       }
       saveThread();
     } catch (e) { /* the next poll or return tries again */ }
@@ -1946,7 +1963,7 @@
   });
   function escT(t) { return t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
   function linkify(h) {
-    return h.replace(/https:\/\/[^\s<]+/g, (u) =>
+    return h.replace(/https:\/\/[^\s<"']+/g, (u) =>
       '<a href="' + u + '" target="_blank" rel="noopener">' + u + "</a>");
   }
   function mdInline(s) {
@@ -3299,6 +3316,312 @@ async function buildReportPdf(PDFLib, rawText, subtitle) {
     $("chatLog").scrollTop = $("chatLog").scrollHeight;
   }
 
+  // ---- v190 streaming client (Dec 10, 2026) -------------------------
+  // Plain chat only. Intake, document fetch, and anything with an
+  // attachment keep the invoke path untouched: they have side
+  // effects and none of them is the latency complaint.
+  //
+  // The one decision that keeps this small: streamConcierge returns
+  // the exact { data, error } shape sb.functions.invoke returns, and
+  // the final event carries today's exact data object. Provisional
+  // rendering is a side effect in here; the send tail - mailbox
+  // check, renderBot once on the final text, document link, thread
+  // save, lock - runs as it always has. Copy, Save as PDF, lead
+  // sheet, desk button, report card, and the export trigger are
+  // preserved by construction, because they only ever see the final
+  // text, once. renderBot is never called per chunk: it re-queries
+  // counts, rebinds buttons, and can fire a PDF export.
+  //
+  // Billing is the hard constraint on every fallback: a request
+  // that may already have run is NEVER auto-re-invoked. The mailbox
+  // already exists for exactly this, so a dropped stream leans on
+  // the 10-second poller instead of inventing a retry that could
+  // bill the same question twice.
+  // v190-streaming-start (the offline test extracts to the end mark)
+  function createSseParser(onEvent) {
+    // Hand-rolled SSE: a chunk boundary can land anywhere, including
+    // mid-event, mid-line, and between the CR and LF of a CRLF.
+    // Heartbeat comments (a leading colon) are ignored, data may
+    // span several lines, id and retry fields are ignored, and a
+    // last frame with no trailing blank line still dispatches on
+    // end().
+    let buf = "", ev = "message", dataLines = [];
+    function dispatch() {
+      if (!dataLines.length) { ev = "message"; return; }
+      const type = ev, raw = dataLines.join("\n");
+      ev = "message"; dataLines = [];
+      onEvent(type, raw);
+    }
+    function line(ln) {
+      if (ln === "") { dispatch(); return; }
+      if (ln.startsWith(":")) return; // heartbeat comment
+      const i = ln.indexOf(":");
+      let field, value;
+      if (i === -1) { field = ln; value = ""; }
+      else {
+        field = ln.slice(0, i); value = ln.slice(i + 1);
+        if (value.startsWith(" ")) value = value.slice(1);
+      }
+      if (field === "event") ev = value || "message";
+      else if (field === "data") dataLines.push(value);
+    }
+    return {
+      push(chunk) {
+        buf += chunk;
+        let m;
+        while ((m = buf.match(/\r\n|\n|\r/))) {
+          // A CR at the very end may be half of a CRLF still in
+          // flight - hold it until the next chunk decides.
+          if (m[0] === "\r" && m.index === buf.length - 1) break;
+          const ln = buf.slice(0, m.index);
+          buf = buf.slice(m.index + m[0].length);
+          line(ln);
+        }
+      },
+      end() {
+        if (buf) {
+          const ln = buf.endsWith("\r") ? buf.slice(0, -1) : buf;
+          buf = "";
+          if (ln) line(ln);
+        }
+        dispatch();
+      },
+    };
+  }
+  function streamSafeText(t) {
+    // The server holds hidden markers back from card and delta text
+    // entirely - they exist only in the final reply. This is the
+    // belt to that suspenders, plus a holdback for a trailing
+    // fragment that is not finished yet: an unclosed marker, an odd
+    // count of bold marks, a table row still being written. What
+    // renders is always up to the last safe point.
+    let s = String(t || "");
+    s = s.replace(/\[\[[\s\S]*?\]\]/g, "");
+    const open = s.indexOf("[[");
+    if (open >= 0) s = s.slice(0, open);
+    s = s.replace(/\[$/, "");
+    s = s.split("\n")
+      .filter((ln) => !/^\s*Tap\s+(\*\*)?Save as PDF/i.test(ln)).join("\n");
+    const bolds = s.match(/\*\*/g);
+    if (bolds && bolds.length % 2 === 1) s = s.slice(0, s.lastIndexOf("**"));
+    if (s && !s.endsWith("\n")) {
+      const i = s.lastIndexOf("\n"), last = s.slice(i + 1);
+      if (/^\s*\|/.test(last) && !/\|\s*$/.test(last)) s = i >= 0 ? s.slice(0, i) : "";
+    }
+    return s;
+  }
+  async function streamConcierge(body, el, requestId) {
+    const invokeOnce = () => sb.functions.invoke("concierge", { body });
+    // No streaming machinery in this browser: today's path, decided
+    // before any request leaves, so nothing can have run yet.
+    if (typeof fetch !== "function" || typeof TextDecoder === "undefined"
+      || typeof AbortController === "undefined" || typeof ReadableStream === "undefined") {
+      return invokeOnce();
+    }
+    try {
+      // Older Safari has ReadableStream but no readable fetch body.
+      // Probe locally, before any request, so those browsers take
+      // today's invoke instead of a stream they cannot read.
+      const probe = new Response("");
+      if (!probe.body || typeof probe.body.getReader !== "function") return invokeOnce();
+    } catch (e) { return invokeOnce(); }
+    let session = null;
+    try { session = (await sb.auth.getSession()).data.session; } catch (e) {}
+    if (!session) return invokeOnce();
+    const ctl = new AbortController();
+    let res;
+    try {
+      // fetch, not EventSource: this call is a large POST with an
+      // apikey and a Bearer session token, and EventSource is
+      // GET-only with no custom headers. The headers are exactly
+      // the ones supabase-js would supply, plus the Accept that
+      // opts in - no invented header the function's CORS allow-list
+      // does not name. The opt-in rides in the body too: stream true.
+      res = await fetch(SB_URL + "/functions/v1/concierge", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "apikey": SB_ANON,
+          "Authorization": "Bearer " + session.access_token,
+          "Accept": "text/event-stream",
+        },
+        body: JSON.stringify(Object.assign({}, body, { stream: true })),
+        signal: ctl.signal,
+      });
+    } catch (e) {
+      // The POST may have reached the function before the connection
+      // died, so the run may exist and may have billed. No retry:
+      // the pending entry and the poller recover it from the mailbox.
+      return { data: null, error: { message: "Concierge connection dropped." } };
+    }
+    if (res.status === 401 || res.status === 404 || res.status === 501) {
+      // The contract guarantees these three happen before processing:
+      // no run, no mailbox row, no billing. That guarantee is the
+      // only reason one fallback to today's JSON invoke, without
+      // stream, is safe here and nowhere else below.
+      try { if (res.body && res.body.cancel) res.body.cancel(); } catch (e) {}
+      return invokeOnce();
+    }
+    if (!res.ok) {
+      return { data: null, error: { message: "Concierge request failed (" + res.status + ")." } };
+    }
+    const ctype = String(res.headers.get("Content-Type") || "").toLowerCase();
+    if (ctype.indexOf("text/event-stream") === -1) {
+      // The function chose not to stream this ask - an old deploy, a
+      // deterministic fast answer, a cache hit, the kill switch -
+      // and the body is today's data object. Branching on the
+      // Content-Type, not on hope, is most of the fallback story.
+      if (ctype.indexOf("application/json") !== -1) {
+        try { return { data: await res.json(), error: null }; }
+        catch (e) { return { data: null, error: { message: "Concierge answer did not parse." } }; }
+      }
+      return { data: null, error: { message: "Concierge answered in an unknown format." } };
+    }
+    if (!res.body || typeof res.body.getReader !== "function") {
+      return { data: null, error: { message: "Concierge stream could not be read." } };
+    }
+    // Provisional state. The card renders as plain markdown here and
+    // snaps into the styled terminal card at final; boldLead is
+    // skipped, because the first sentence is not final until it
+    // ends. Provisional text is never saved to the thread.
+    let text = "", statusText = "", noteText = "";
+    let finalData = null, streamError = null, settled = false;
+    let renderTimer = null, watchdog = null;
+    const seenSeq = new Set();
+    function renderNow() {
+      renderTimer = null;
+      if (settledPending.has(requestId)) return;
+      const log = $("chatLog");
+      // Auto-scroll only if the reader is already near the bottom of
+      // the short log - never yank someone who scrolled up to re-read.
+      const nearBottom = !log
+        || (log.scrollHeight - log.scrollTop - log.clientHeight < 90);
+      const safe = streamSafeText(text);
+      let html = safe.trim() ? mdHtml(safe) : "";
+      if (statusText) html += '<div class="stream-status">' + escT(statusText) + "</div>";
+      if (noteText) html += '<div class="stream-note">' + escT(noteText) + "</div>";
+      if (html) el.innerHTML = html;
+      if (log && nearBottom) log.scrollTop = log.scrollHeight;
+    }
+    function scheduleRender() {
+      if (!renderTimer) renderTimer = setTimeout(renderNow, 80);
+    }
+    function armWatchdog() {
+      if (watchdog) clearTimeout(watchdog);
+      // Heartbeats arrive during a long tool phase, so two silent
+      // minutes means the connection is dead even if the socket has
+      // not admitted it. Abort to the mailbox, never to a retry.
+      watchdog = setTimeout(() => { try { ctl.abort(); } catch (e) {} }, 120000);
+    }
+    function onEvent(type, raw) {
+      // The poller can deliver the finished mailbox reply while this
+      // stream is still appending. Once settled, this stream says
+      // nothing more - the delivered answer stands alone.
+      if (settledPending.has(requestId)) { settled = true; return; }
+      let d;
+      try { d = JSON.parse(raw); } catch (e) { return; }
+      if (!d || typeof d !== "object") return;
+      if (d.seq !== undefined && d.seq !== null) {
+        const key = type + ":" + d.seq;
+        if (seenSeq.has(key)) return;
+        seenSeq.add(key);
+      }
+      if (type === "meta") {
+        if (d.request_id && d.request_id !== requestId) {
+          streamError = { message: "Concierge stream answered a different request." };
+        }
+      } else if (type === "status") {
+        // Ephemeral progress in house voice. It replaces Thinking,
+        // rides under the text once text lands, and is never saved.
+        statusText = streamSafeText(d.text || d.label || "").trim();
+        scheduleRender();
+      } else if (type === "card") {
+        // The code-built card, sent as soon as code has it, before
+        // the model speaks - the biggest perceived-latency win on a
+        // door answer.
+        if (d.text) {
+          if (text && !text.endsWith("\n\n")) text += "\n\n";
+          text += d.text;
+          if (!text.endsWith("\n\n")) text += "\n\n";
+          scheduleRender();
+        }
+      } else if (type === "delta") {
+        if (d.text) { text += d.text; scheduleRender(); }
+      } else if (type === "final") {
+        finalData = d.data || (d.reply !== undefined ? d : null);
+        if (!finalData) streamError = { message: "Concierge final event carried no answer." };
+      } else if (type === "error") {
+        streamError = { message: d.message || "Concierge run did not finish.", fromServer: true };
+      }
+      // Unknown event types and unknown fields are ignored on
+      // purpose, so the function can add events without an app push.
+    }
+    const parser = createSseParser(onEvent);
+    const decoder = new TextDecoder();
+    const reader = res.body.getReader();
+    streamLive.set(requestId, Date.now());
+    el.classList.add("streaming");
+    armWatchdog();
+    try {
+      while (!finalData && !streamError && !settled) {
+        const chunk = await reader.read();
+        if (chunk.done) break;
+        streamLive.set(requestId, Date.now());
+        armWatchdog();
+        if (settledPending.has(requestId)) { settled = true; break; }
+        parser.push(decoder.decode(chunk.value, { stream: true }));
+      }
+      if (!finalData && !streamError && !settled) {
+        parser.push(decoder.decode());
+        parser.end();
+      }
+    } catch (e) {
+      if (settledPending.has(requestId)) settled = true;
+      else if (!streamError) streamError = { message: "Concierge stream dropped." };
+    } finally {
+      if (watchdog) clearTimeout(watchdog);
+      if (renderTimer) { clearTimeout(renderTimer); renderTimer = null; }
+      streamLive.delete(requestId);
+      el.classList.remove("streaming");
+      try { reader.cancel(); } catch (e) {}
+    }
+    if (settled || settledPending.has(requestId)) {
+      // The poller already delivered the real answer into this
+      // bubble; the send tail's settled guard returns before it
+      // renders or saves anything from this return value.
+      return { data: null, error: null };
+    }
+    if (finalData) return { data: finalData, error: null };
+    // Dropped, stalled, errored, or ended without a final, after the
+    // run may have started: keep whatever text is already on screen
+    // with a quiet note, and hand the tail an error so it checks the
+    // mailbox once and leaves the pending entry for the poller. The
+    // finished reply is written to the mailbox whether or not this
+    // client stayed connected, so the real final still lands here.
+    const err = streamError || { message: "Concierge stream ended before the final answer." };
+    if (!err.fromServer) {
+      // Give the mailbox a fresh stale window from the drop, not
+      // from the send: a healthy stream that ran past 90 seconds
+      // and then dropped would otherwise be stale-failed by the
+      // very next poll, Retry button over the partial, while the
+      // function was still finishing the run. A server error event
+      // gets no such grace - that run is over.
+      try {
+        const pend = loadPending();
+        const entry = pend.find((x) => x.id === requestId);
+        if (entry) { entry.ts = Date.now(); savePending(pend); }
+      } catch (e) {}
+    }
+    if (streamSafeText(text).trim()) {
+      statusText = "";
+      noteText = "Still finishing - the full answer will land here.";
+      renderNow();
+      err.streamPartial = true;
+    }
+    return { data: null, error: err };
+  }
+  // v190-streaming-end
+
   async function sendChat(retryText) {
     loadDoorNames();
     const inp = $("chatInput");
@@ -3362,8 +3685,17 @@ async function buildReportPdf(PDFLib, rawText, subtitle) {
     const pend0 = loadPending().filter((x) => x.q !== shown);
     pend0.push({ id: requestId, q: shown, ts: Date.now(), base: hist.length }); savePending(pend0);
     let data = null, error = null;
-    if (!uploadFailed) { const r = await sb.functions.invoke("concierge", { body }); data = r.data; error = r.error; }
-    let reply = null, delivered = false;
+    if (!uploadFailed) {
+      // v190: plain chat streams; intake, document fetch, and
+      // attachments keep the invoke exactly as it was. Either way
+      // the shape coming back is the same, so everything below -
+      // mailbox, renderBot, thread, lock - is unchanged.
+      const r = (!intakeBody && !att)
+        ? await streamConcierge(body, wait, requestId)
+        : await sb.functions.invoke("concierge", { body });
+      data = r.data; error = r.error;
+    }
+    let reply = null, delivered = false, keepPartial = false;
     if (uploadFailed) { reply = "The document didn't reach your vault - nothing was filed. Try sending it again."; delivered = true; }
     else if (error) {
       // The connection may have dropped while the Concierge finished -
@@ -3374,7 +3706,14 @@ async function buildReportPdf(PDFLib, rawText, subtitle) {
         const row = rows && rows[0];
         if (row && row.status === "done" && row.reply) { reply = row.reply; delivered = true; }
       } catch (e) {}
-      if (!delivered) {
+      if (!delivered && error.streamPartial) {
+        // v190: the stream dropped with real text already on screen.
+        // Keep it, with its still-finishing note, instead of wiping
+        // a half-read answer for a placeholder. The entry stays
+        // pending, the poller delivers the finished reply into this
+        // same bubble, and the partial is never saved to the thread.
+        keepPartial = true;
+      } else if (!delivered) {
         // Still cooking server-side: it stays in the pending list and
         // checkMailbox delivers it when the page is seen again.
         reply = "That answer is still on its way - it will be waiting here when you come back.";
@@ -3388,7 +3727,7 @@ async function buildReportPdf(PDFLib, rawText, subtitle) {
       syncPendingPoller();
       return;
     }
-    renderBot(wait, reply);
+    if (!keepPartial) renderBot(wait, reply);
     if (data && data.doc_url) {
       const a = document.createElement("a");
       a.href = data.doc_url; a.target = "_blank"; a.rel = "noopener";
