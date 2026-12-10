@@ -265,6 +265,25 @@
   #pageCreativeDesk .cd-hcap .s { font-family:inherit; font-style:normal; }
   #pageCreativeDesk .cd-dbrand { font-family:inherit; font-weight:700; }
   #pageCreativeDesk .cd-dcamp { font-family:inherit; font-style:normal; }
+  /* Genre page in the reference style (Dec 9, 2026, Jay, from Gemini's
+     mock): counts line, brand chips on top to choose by, full campaign
+     cards. Real data only - the mock's extra campaigns were invented. */
+  .cd-counts { font-size:11px; font-weight:600; letter-spacing:1.8px; color:var(--ink); margin-top:13px; }
+  .cd-counts b { color:var(--plum); }
+  .cd-chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+  .cd-chip { border:1px solid var(--line); border-radius:99px; background:#fff; color:var(--ink); font-size:11px; font-weight:700; letter-spacing:1px; padding:6px 13px; cursor:pointer; width:auto; }
+  .cd-chip.on { background:var(--plum); border-color:var(--plum); color:#fff; }
+  .cd-ccard { border:1px solid var(--line); border-radius:12px; background:#fff; padding:12px; margin-top:10px; cursor:pointer; }
+  .cd-ccard .hd { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .cd-ccard .bn { font-size:15px; font-weight:800; letter-spacing:.4px; color:#14100f; }
+  .cd-pills { display:flex; gap:5px; flex:none; }
+  .cd-pill { font-size:9px; font-weight:700; letter-spacing:1.2px; padding:3px 8px; border-radius:99px; border:1px solid var(--line); color:#7a6a70; }
+  .cd-pill.lane { background:#f3e3ea; color:var(--plum); border-color:transparent; }
+  .cd-pill.bench { background:var(--soft); }
+  .cd-ccard .sub { font-size:12.5px; color:#7a6a70; margin-top:2px; }
+  .cd-ccard .cd-tile { margin-top:10px; margin-bottom:0; }
+  .cd-prose { font-size:13.5px; line-height:1.55; color:#4a3f44; margin-top:10px; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+  .cd-inspectlink { display:inline-block; font-size:12.5px; font-weight:600; color:var(--plum); margin-top:8px; }
   @media (min-width:1024px) {
     #pageFrontRow .card { max-width:796px; margin-left:auto; margin-right:auto; }
   }
@@ -1513,7 +1532,7 @@
   // Standing is shown exactly as stored - a draft is labelled a draft.
   const DESK_SHADES = ["#5b2740", "#6d2e46", "#8a4a63", "#a86b84", "#c99aab"];
   const MY_LANES = ["luxury-rtw", "feminine-contemporary", "elevated-minimalist"];
-  let deskGenres = [], deskSpecimens = [], deskLane = "all", deskRising = false, deskOpenId = null;
+  let deskGenres = [], deskSpecimens = [], deskLane = "all", deskRising = false, deskOpenId = null, deskBrand = "all";
   const deskExpanded = {};
   function inMyLanes(sp) { return (sp.lane_slugs || []).some(x => MY_LANES.indexOf(x) > -1); }
   function laneSpecs(g) {
@@ -1601,29 +1620,36 @@
         } else if (!specs.length) {
           body = "<div class='cd-gbody'><div class='cd-mech'>" + esc(g.mechanic || "") + "</div><div class='cd-empty'>None in this lane yet - the reference specimens still apply across the genre.</div></div>";
         } else {
-          const lead = specs[0];
-          let tile = "";
-          if (lead.frame_url) {
-            tile = "<div class='cd-tile cd-tileimg' data-play='" + lead.specimen_id + "'><img src='" + esc(lead.frame_url) + "' alt=''>" +
-              (lead.visual_kind === "film" ? "<span class='play'><div>&#9654;</div></span>" : "") +
-              "<span class='cap'>" + esc((lead.visual_kind === "film" ? "FILM" : "CAMPAIGN STILL") + " \u00B7 " + lead.brand_name + " " + lead.campaign_name) + "</span></div>";
-          } else if (lead.visual_url) {
-            tile = "<a class='cd-tile' style='background:linear-gradient(120deg,#8a4a63,#6d2e46)' href='" + esc(lead.visual_url) + "' target='_blank' rel='noopener'>" +
-              (lead.visual_kind === "film" ? "<span class='play'><div>&#9654;</div></span>" : "") +
-              "<span class='cap'>" + esc((lead.visual_kind === "film" ? "FILM" : "CAMPAIGN STILL") + " \u00B7 " + lead.brand_name + " " + lead.campaign_name) + "</span></a>";
-          }
-          const jump = "<select class='cd-jump' data-jump='" + g.genre_id + "'><option value=''>Jump to campaign...</option>" +
-            specs.map(sp => "<option value='" + sp.specimen_id + "'>" + esc(sp.brand_name + " (" + fmtDate(sp) + ")") + "</option>").join("") + "</select>";
-          const showAll = !!deskExpanded[g.genre_id];
-          const vis = showAll ? specs : specs.slice(0, 3);
-          const cards = vis.map(sp =>
-            "<div class='cd-scard' data-spec='" + sp.specimen_id + "'><div><div class='b'><b>" + esc(sp.brand_name) + "</b> \u00B7 " + esc(sp.campaign_name) + "</div>" +
-            "<div class='m'>" + esc(fmtDate(sp)) + (sp.standing === "draft" ? " \u00B7 Draft - not verified" : " \u00B7 Verified") + "</div></div>" +
-            "<div class='r'><span class='cd-scope" + (inMyLanes(sp) ? " lane" : "") + "'>" + (inMyLanes(sp) ? "IN YOUR LANES" : "REFERENCE") + "</span><span class='cd-inspect'>Inspect \u2192</span></div></div>").join("");
-          body = "<div class='cd-gbody'>" + tile + "<div class='cd-mech'>" + esc(g.mechanic || "") + "</div>" +
-            "<div class='cd-toolbar'><span class='cd-slabel'>" + specs.length + " CAMPAIGN" + (specs.length === 1 ? "" : "S") + "</span>" + jump + "</div>" + cards +
-            (specs.length > 3 ? "<button class='cd-toggle' data-toggle='" + g.genre_id + "'><span>" + (showAll ? "Collapse" : "Show all " + specs.length + " campaigns") + "</span><span>" + (showAll ? "\u25B4" : "\u25BE") + "</span></button>" : "") +
-            "<button class='cd-yvbtn' data-yv='" + lead.specimen_id + "'>Open &amp; Your Version</button></div>";
+          // Genre page, reference style (Dec 9, 2026): counts line, brand
+          // chips on top, one full card per campaign. Every number and
+          // card below is computed from this genre's verified specimens.
+          const brands = [];
+          specs.forEach(sp => { if (brands.indexOf(sp.brand_name) < 0) brands.push(sp.brand_name); });
+          const inLane = specs.filter(sp => inMyLanes(sp)).length;
+          const bench = specs.length - inLane;
+          const counts = "<div class='cd-counts'><b>" + specs.length + "</b> BRAND CAMPAIGN" + (specs.length === 1 ? "" : "S") + " \u00B7 <b>" + inLane + "</b> IN YOUR LANES \u00B7 <b>" + bench + "</b> BENCHMARK" + (bench === 1 ? "" : "S") + "</div>";
+          const chips = "<div class='cd-chips'><button class='cd-chip" + (deskBrand === "all" ? " on" : "") + "' data-brandchip='all'>ALL (" + specs.length + ")</button>" +
+            brands.map(b => "<button class='cd-chip" + (deskBrand === b ? " on" : "") + "' data-brandchip='" + esc(b) + "'>" + esc(b.toUpperCase()) + "</button>").join("") + "</div>";
+          const vis = deskBrand === "all" ? specs : specs.filter(sp => sp.brand_name === deskBrand);
+          const cards = vis.map(sp => {
+            let tile = "";
+            if (sp.frame_url) {
+              tile = "<div class='cd-tile cd-tileimg' data-play='" + sp.specimen_id + "'><img src='" + esc(sp.frame_url) + "' alt=''>" +
+                (sp.visual_kind === "film" ? "<span class='play'><div>&#9654;</div></span>" : "") +
+                "<span class='cap'>" + esc((sp.visual_kind === "film" ? "FILM" : "STILLS") + " \u00B7 " + sp.brand_name + " " + sp.campaign_name) + "</span></div>";
+            } else if (sp.visual_url) {
+              tile = "<a class='cd-tile' style='background:linear-gradient(120deg,#8a4a63,#6d2e46)' href='" + esc(sp.visual_url) + "' target='_blank' rel='noopener'>" +
+                (sp.visual_kind === "film" ? "<span class='play'><div>&#9654;</div></span>" : "") +
+                "<span class='cap'>" + esc((sp.visual_kind === "film" ? "FILM" : "STILLS") + " \u00B7 " + sp.brand_name + " " + sp.campaign_name) + "</span></a>";
+            }
+            return "<div class='cd-ccard' data-spec='" + sp.specimen_id + "'><div class='hd'><span class='bn'>" + esc(sp.brand_name.toUpperCase()) + "</span>" +
+              "<span class='cd-pills'><span class='cd-pill'>VERIFIED</span>" + (inMyLanes(sp) ? "<span class='cd-pill lane'>IN YOUR LANES</span>" : "<span class='cd-pill bench'>BENCHMARK</span>") + "</span></div>" +
+              "<div class='sub'>" + esc(sp.campaign_name) + " \u00B7 " + esc(fmtDate(sp)) + "</div>" + tile +
+              (sp.elements_mechanic ? "<div class='cd-prose'>" + esc(sp.elements_mechanic) + "</div>" : "") +
+              "<span class='cd-inspectlink'>Inspect Campaign \u2192</span></div>";
+          }).join("");
+          body = "<div class='cd-gbody'><div class='cd-mech'>" + esc(g.mechanic || "") + "</div>" + counts + chips + cards +
+            (vis.length ? "<button class='cd-yvbtn' data-yv='" + vis[0].specimen_id + "'>Open &amp; Your Version</button>" : "") + "</div>";
         }
       }
       const shade = DESK_SHADES[(g.shade_slot - 1) % DESK_SHADES.length];
@@ -1633,7 +1659,13 @@
     list.querySelectorAll("[data-genre]").forEach(el => el.addEventListener("click", () => {
       const id = el.getAttribute("data-genre");
       deskOpenId = deskOpenId === id ? null : id;
+      deskBrand = "all";
       saveView({ genreId: deskOpenId, specimenId: null });
+      renderShelf();
+    }));
+    list.querySelectorAll("[data-brandchip]").forEach(el => el.addEventListener("click", e => {
+      e.stopPropagation();
+      deskBrand = el.getAttribute("data-brandchip");
       renderShelf();
     }));
     list.querySelectorAll("[data-spec]").forEach(el => el.addEventListener("click", e => { e.stopPropagation(); openSpecimen(el.getAttribute("data-spec")); }));
@@ -1731,7 +1763,7 @@
       "<div class='cd-dbrand'>" + esc(sp.brand_name.toUpperCase()) + "</div>" +
       "<div class='cd-dcamp'>" + esc(sp.campaign_name) + " \u00B7 " + esc(fmtDate(sp)) + "</div>" +
       (sp.standing === "draft" ? "<span class='cd-dtag'>DRAFT - NOT VERIFIED</span>" : "<span class='cd-dtag ok'>VERIFIED</span>") +
-      " <span class='cd-scope" + (inMyLanes(sp) ? " lane" : "") + "'>" + (inMyLanes(sp) ? "IN YOUR LANES" : "REFERENCE") + "</span>" +
+      " <span class='cd-scope" + (inMyLanes(sp) ? " lane" : "") + "'>" + (inMyLanes(sp) ? "IN YOUR LANES" : "BENCHMARK") + "</span>" +
       "<div class='cd-sec'><h3>THE ELEMENTS</h3><div class='cd-panel'>" +
         el("Setting", sp.elements_setting) + el("Casting", sp.elements_casting) + el("Product's role", sp.elements_product_role) + el("Execution", sp.elements_mechanic) + "</div></div>" +
       "<div class='cd-sec'><h3>THE ROLLOUT</h3>" + rolloutHtml + "</div>" +
