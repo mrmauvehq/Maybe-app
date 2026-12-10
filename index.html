@@ -3053,7 +3053,7 @@ async function buildReportPdf(PDFLib, rawText, subtitle) {
     "North America": { countries: ["United States", "Canada", "Mexico"], regions: ["North America"] },
     "Latin America": { countries: ["Mexico", "Brazil", "Chile", "Argentina", "Colombia", "Peru"], regions: [] },
   };
-  const LEAD_COLS = "door_id, name, city, country, region, state, channel, scale, lane_slug, lane_name, anchor_overlap_count, lane_anchor_total, overlap_pct, anchors_observed, address, phone, website, email, social, commercial_model, last_verified_at, counterparty_warning";
+  const LEAD_COLS = "door_id, name, city, country, region, state, channel, scale, lane_slug, lane_name, anchor_overlap_count, lane_anchor_total, overlap_pct, anchors_observed, address, phone, website, email, social, commercial_model, last_verified_at, counterparty_warning, product_format";
   // The export is NOT capped at the chat payload cap: it returns
   // every matching row in the view. A lane-only spec keeps the
   // original server-side query, so single-lane sheets behave exactly
@@ -3065,7 +3065,7 @@ async function buildReportPdf(PDFLib, rawText, subtitle) {
   // those doors - any status, verified score or not - read from the
   // sheet view, which carries doors the leads view (active, verified
   // scores only) would drop, an unconfirmed fit among them.
-  const SHEET_COLS = "door_id, name, city, country, region, state, channel, scale, lane_slug, lane_name, anchor_overlap_count, lane_anchor_total, overlap_pct, anchors_observed, address, phone, website, email, social, commercial_model, last_verified_at, counterparty_note, counterparty_note_source, counterparty_note_date, status, score_verified_at";
+  const SHEET_COLS = "door_id, name, city, country, region, state, channel, scale, lane_slug, lane_name, anchor_overlap_count, lane_anchor_total, overlap_pct, anchors_observed, address, phone, website, email, social, commercial_model, last_verified_at, counterparty_note, counterparty_note_source, counterparty_note_date, status, score_verified_at, product_format";
   function fmtSheetDate(d) {
     const dt = new Date(String(d).slice(0, 10) + "T12:00:00");
     return dt.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
@@ -3080,6 +3080,7 @@ async function buildReportPdf(PDFLib, rawText, subtitle) {
         ? r.counterparty_note + " (Source: " + r.counterparty_note_source + ", " + fmtSheetDate(r.counterparty_note_date) + ")" : null;
       return { ...r, counterparty_warning: w };
     });
+    annotateLeadLanes(out, out);
     const ord = new Map(ids.map((id, i) => [id, i]));
     out.sort((a, b) => (((ord.get(a.door_id) ?? 99) - (ord.get(b.door_id) ?? 99)) || ((b.anchor_overlap_count || 0) - (a.anchor_overlap_count || 0))));
     return out;
@@ -3097,15 +3098,51 @@ async function buildReportPdf(PDFLib, rawText, subtitle) {
     if (markUnverified && "score_verified_at" in x && !x.score_verified_at) s += " (score unverified)";
     return s;
   }
+  // Lane lead rule v2.1, same as Concierge v197 (Jay, Dec 10,
+  // 2026): most anchor brands carried, floor 3; share breaks a
+  // count tie; an exact tie takes no lead; no automatic lead when
+  // a lane within two anchors carries at least 1.5x the leader's
+  // share; Footwear and Beauty doors keep scores, never an apparel
+  // lead. Computed from ALL of a door's lane rows (annotateLeadLanes
+  // runs before any lane filter), so a lane-filtered sheet can never
+  // crown the one lane it happened to keep.
+  function laneOrder(a, b) {
+    const ca = a.anchor_overlap_count || 0, cb = b.anchor_overlap_count || 0;
+    return (cb - ca)
+      || ((b.lane_anchor_total ? cb / b.lane_anchor_total : 0) - (a.lane_anchor_total ? ca / a.lane_anchor_total : 0))
+      || String(a.lane_slug || "").localeCompare(String(b.lane_slug || ""));
+  }
+  function laneLeadSlug(rs) {
+    const sorted = (rs || []).filter((x) => x.lane_slug && (x.anchor_overlap_count || 0) >= 1).sort(laneOrder);
+    const eligible = sorted.filter((x) => (x.anchor_overlap_count || 0) >= 3);
+    const top = eligible[0];
+    if (!top) return null;
+    const fmt = (rs.find((x) => x.product_format) || {}).product_format;
+    if (fmt === "Footwear" || fmt === "Beauty") return null;
+    const tc = top.anchor_overlap_count || 0, tt = top.lane_anchor_total || 0;
+    if (eligible[1] && (eligible[1].anchor_overlap_count || 0) === tc && (eligible[1].lane_anchor_total || 0) === tt) return null;
+    if (tt > 0 && eligible.slice(1).some((x) => tc - (x.anchor_overlap_count || 0) <= 2 && x.lane_anchor_total > 0
+        && (x.anchor_overlap_count || 0) / x.lane_anchor_total >= 1.5 * (tc / tt))) return null;
+    return top.lane_slug;
+  }
+  function annotateLeadLanes(rows, allRows) {
+    const byDoor = new Map();
+    (allRows || []).forEach((r) => { if (!byDoor.has(r.door_id)) byDoor.set(r.door_id, []); byDoor.get(r.door_id).push(r); });
+    const lead = new Map();
+    byDoor.forEach((rs, id) => lead.set(id, laneLeadSlug(rs)));
+    (rows || []).forEach((r) => { r._lead_lane_slug = lead.has(r.door_id) ? lead.get(r.door_id) : null; });
+    return rows;
+  }
+  function doorLeadSlug(rs) {
+    return rs.length && "_lead_lane_slug" in rs[0] ? rs[0]._lead_lane_slug : laneLeadSlug(rs);
+  }
   function sheetLaneLines(rs, markUnverified) {
-    const sorted = [...rs].sort((a, b) => (b.anchor_overlap_count || 0) - (a.anchor_overlap_count || 0));
+    const sorted = [...rs].sort(laneOrder);
+    const leadSlug = doorLeadSlug(rs);
     const out = [];
-    let leadUsed = false;
     sorted.forEach((x) => {
       if (!x.lane_slug) return;
-      const isLead = !leadUsed && (x.anchor_overlap_count || 0) >= 3;
-      if (isLead) leadUsed = true;
-      out.push(sheetLaneLine(x, isLead, markUnverified));
+      out.push(sheetLaneLine(x, x.lane_slug === leadSlug, markUnverified));
     });
     return out;
   }
@@ -3143,11 +3180,20 @@ async function buildReportPdf(PDFLib, rawText, subtitle) {
         .select(LEAD_COLS).eq("lane_slug", spec.lane)
         .order("anchor_overlap_count", { ascending: false });
       if (error) throw error;
-      return rows || [];
+      const out = rows || [];
+      if (out.length) {
+        const ids = [...new Set(out.map((r) => r.door_id))];
+        const { data: all, error: e2 } = await sb.from("concierge_door_leads")
+          .select("door_id, lane_slug, anchor_overlap_count, lane_anchor_total, product_format").in("door_id", ids);
+        // a failed lead read leaves lanes unled rather than crowning the filtered lane
+        annotateLeadLanes(out, e2 ? [] : (all || []));
+      }
+      return out;
     }
     const { data: rows, error } = await sb.from("concierge_door_leads").select(LEAD_COLS).limit(5000);
     if (error) throw error;
     let out = rows || [];
+    annotateLeadLanes(out, out);
     if (spec.lane) out = out.filter((r) => r.lane_slug === spec.lane);
     if (spec.city) out = out.filter((r) => String(r.city || "").trim().toLowerCase() === spec.city.trim().toLowerCase());
     if (spec.country) { const want = canonLeadCountry(spec.country); out = out.filter((r) => canonLeadCountry(r.country) === want); }
@@ -3248,7 +3294,7 @@ async function buildReportPdf(PDFLib, rawText, subtitle) {
     const out = [head.join(",")];
     const presence = new Map();
     { const byDoor = new Map(); rows.forEach((r) => { if (!byDoor.has(r.door_id)) byDoor.set(r.door_id, []); byDoor.get(r.door_id).push(r); });
-      byDoor.forEach((rs, id) => { const top = [...rs].sort((a, b) => (b.anchor_overlap_count || 0) - (a.anchor_overlap_count || 0))[0]; if (top && (top.anchor_overlap_count || 0) >= 3) presence.set(id, top.lane_slug); }); }
+      byDoor.forEach((rs, id) => { const lead = doorLeadSlug(rs); if (lead) presence.set(id, lead); }); }
     rows.forEach((r) => {
       out.push([r.name, r.city, r.country, r.channel, r.scale, r.lane_name, presence.get(r.door_id) === r.lane_slug ? "lead lane" : ((r.anchor_overlap_count || 0) >= 3 ? "established" : "light presence"), (r.anchors_observed || []).join("; "), r.address,
         r.phone || "not published", r.website || "not published", r.email || "not published", r.social,
