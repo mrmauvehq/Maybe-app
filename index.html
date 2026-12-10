@@ -77,6 +77,38 @@
   .dc-sub { display:flex; gap:6px; margin-top:1px; padding-left:18px; }
   .dc-sub .dc-dot { flex:none; }
   .dc-reported { font-size:12px; opacity:.62; margin-top:4px; }
+  /* Organized card (v200, Jay's approved mock, Dec 10, 2026):
+     the centre box, category rows, chips, lane blocks and tap
+     targets, all rendered from the card's plain text lines. */
+  .dc-sec a { color:#075fe0; text-decoration:none; font-weight:600; word-break:break-word; }
+  .dc-centre { display:flex; align-items:baseline; justify-content:space-between; gap:12px; background:#f3e3ea; border-radius:10px; padding:10px 12px; margin:4px 0 6px; }
+  .dc-centre span { font-size:11px; font-weight:750; color:var(--plum); text-transform:uppercase; letter-spacing:.08em; }
+  .dc-centre strong { font-family:Georgia,"Times New Roman",serif; font-size:20px; font-weight:400; color:var(--plum); text-align:right; font-variant-numeric:tabular-nums; }
+  .dc-row { display:flex; justify-content:space-between; gap:16px; padding:6px 2px; border-bottom:1px solid #f0e9ec; }
+  .dc-row:last-child { border-bottom:0; }
+  .dc-row > span { color:#4a3f44; }
+  .dc-row > b { font-variant-numeric:tabular-nums; text-align:right; font-weight:650; }
+  .dc-row i { display:block; font-style:normal; color:#8a7d82; font-size:11px; margin-top:1px; }
+  .dc-chips { display:flex; flex-wrap:wrap; gap:6px; margin:4px 0 2px; }
+  .dc-chip { border:1px solid var(--line); background:#fff; border-radius:999px; padding:5px 10px; font-size:12.5px; }
+  .dc-chip-hot { background:#14100f; color:#fff; border-color:#14100f; }
+  .dc-lane { padding:7px 0; border-top:1px solid #f0e9ec; }
+  .dc-lane:first-of-type { border-top:0; padding-top:2px; }
+  .dc-lane b { font-size:14px; }
+  .dc-lead { color:var(--plum); font-size:9.5px; letter-spacing:.14em; text-transform:uppercase; font-weight:850; margin-left:6px; }
+  .dc-lane p { margin:3px 0 0; color:#6f6a6c; font-size:12.5px; line-height:1.5; }
+  .dc-doorlab { font-weight:750; margin:8px 0 2px; }
+  .dc-doorlab:first-child { margin-top:2px; }
+  .dc-taps { display:grid; grid-template-columns:1fr 1fr; gap:7px; margin-top:8px; }
+  .dc-tap { background:#fff; border:1px solid #d9e2f2; border-radius:10px; padding:8px 10px; font-size:12.5px; line-height:1.3; min-width:0; }
+  .dc-tap small { display:block; color:#7a6a70; font-weight:650; font-size:9.5px; letter-spacing:.1em; text-transform:uppercase; margin-bottom:2px; }
+  .dc-buyer { font-weight:700; }
+  .dc-sale { display:flex; gap:10px; align-items:baseline; }
+  .dc-sale .dc-saledot { width:8px; height:8px; border-radius:50%; background:#b4552d; flex:none; position:relative; top:-1px; }
+  .dc-ask { color:var(--plum); font-weight:700; margin-top:8px; }
+  .dc-slim { grid-template-columns:1fr 1fr; }
+  .dc-slim .dc-wide { grid-column:1 / -1; }
+  @media (max-width:380px) { .dc-taps { grid-template-columns:1fr; } }
   .copybtn { margin-top:9px; padding:3px 11px; font-size:11.5px; font-weight:600; border-radius:999px;
     background:none; color:var(--plum); border:1px solid var(--line); width:auto; opacity:.8; }
   .msg.bot.pressing { -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; background:#f4eff1; }
@@ -2385,25 +2417,107 @@
         + (cm[3] ? '<span class="dc-tag dc-alert">Alert: ' + escH(cm[3]) + '</span>' : '')
         + (cm[4] ? '<span class="dc-tag">Checked: ' + escH(cm[4].trim()) + '</span>' : '')
         + '</div>';
-      // v137: render a section body line by line - "• " lines as
-      // bullet rows with the lead-in (the text up to the first digit,
-      // £ or GBP) in strong, "  – " lines as indented sub-bullet
-      // rows, a "Reported (" line smaller and muted, the rest plain.
-      // Every line's text is escaped before any structure is added.
+      // v200: the organized card (Jay's approved mock, Dec 10,
+      // 2026). The card is still plain text in the nine locked
+      // sections - PDF, report and history read the same lines -
+      // and this renders the line shapes the function emits:
+      // "Centre: $600-$1,200" the highlighted box (qualified
+      // labels kept, "Core apparel"), "- Outerwear: $320-$5,395
+      // (note)" a category row, "- Knitwear - the heart (lead)"
+      // a department chip, "- Legal name: ..." an entity row,
+      // "- Minimalist Designer - lead lane - Toteme, ..." a lane
+      // block, "Call Boston: (857) ..." a tap target, "Basis: "
+      // small. A line in none of those shapes renders exactly as
+      // v137 rendered it, so every card already in history and
+      // every unstructured record stands. Text is escaped before
+      // any structure is added, then linkified - phones, emails,
+      // Instagram and sites inside a card are blue and tappable
+      // (the sections escaped but never linkified before v200).
       const leadSplit = (t) => {
         const m = /[0-9£]|GBP/.exec(t);
-        if (!m || m.index === 0) return escH(t);
-        return "<strong>" + escH(t.slice(0, m.index)) + "</strong>" + escH(t.slice(m.index));
+        if (!m || m.index === 0) return escT(t);
+        return "<strong>" + escT(t.slice(0, m.index)) + "</strong>" + escT(t.slice(m.index));
       };
-      const secBody = (body) => body.split("\n").map((ln) => {
-        if (ln.startsWith("• ")) return '<div class="dc-bullet"><span class="dc-dot">•</span><span>' + leadSplit(ln.slice(2)) + "</span></div>";
-        if (ln.startsWith("  – ")) return '<div class="dc-sub"><span class="dc-dot">–</span><span>' + escH(ln.slice(4)) + "</span></div>";
-        if (ln.startsWith("Reported (")) return '<div class="dc-reported">' + escH(ln) + "</div>";
-        return "<div>" + escH(ln) + "</div>";
-      }).join("");
+      const dcTxt = (s) => linkify(escT(s));
+      const dcLane = (t) => {
+        const lead = /^(.+?) - lead lane(?: - (.*))?$/.exec(t);
+        const light = lead ? null : /^(.+?) - a light presence(?::\s*(.*))?$/.exec(t);
+        let name = t, brands = "", badge = "";
+        if (lead) { name = lead[1]; brands = lead[2] || ""; badge = '<span class="dc-lead">Lead</span>'; }
+        else if (light) { name = light[1]; brands = light[2] || ""; badge = '<span class="dc-lead">Light</span>'; }
+        else { const i = t.indexOf(" - "); if (i > 0) { name = t.slice(0, i); brands = t.slice(i + 3); } }
+        return '<div class="dc-lane"><b>' + escT(name) + "</b>" + badge
+          + (brands ? "<p>" + dcTxt(brands) + "</p>" : "") + "</div>";
+      };
+      const secBody = (label, body) => {
+        const lines = body.split("\n");
+        let html = "", chips = [], taps = [];
+        const flushChips = () => {
+          if (chips.length) html += '<div class="dc-chips">' + chips.join("") + "</div>";
+          chips = [];
+        };
+        const flushTaps = () => {
+          if (taps.length) html += '<div class="dc-taps">' + taps.join("") + "</div>";
+          taps = [];
+        };
+        for (const ln of lines) {
+          if (label === "Departments" && ln.startsWith("- ")) {
+            const hot = / \(lead\)$/.test(ln);
+            chips.push('<span class="dc-chip' + (hot ? " dc-chip-hot" : "") + '">'
+              + escT(ln.slice(2).replace(/ \(lead\)$/, "")) + "</span>");
+            continue;
+          }
+          flushChips();
+          const tap = label === "Contact"
+            ? /^(Call [^:]{1,40}|Phone|Email(?: \([^)]{1,60}\))?|Site(?: \([^)]{1,60}\))?|Instagram(?: \([^)]{1,60}\))?|Social): (.+)$/.exec(ln) : null;
+          if (tap && !/^not on record$/i.test(tap[2].trim())) {
+            taps.push('<div class="dc-tap"><small>' + escT(tap[1]) + "</small>" + dcTxt(tap[2]) + "</div>");
+            continue;
+          }
+          flushTaps();
+          const centre = label === "Price band" && !/^[-•]/.test(ln)
+            ? /^([^:]{2,48}): (.+)$/.exec(ln) : null;
+          if (centre && /\b(centre|center|core)\b/i.test(centre[1])) {
+            html += '<div class="dc-centre"><span>' + escT(centre[1]) + "</span><strong>"
+              + escT(centre[2].replace(/\.$/, "")) + "</strong></div>";
+          } else if ((label === "Price band" || label === "Entity") && /^- ([^:]{1,70}): (.+)$/.test(ln)) {
+            const r = /^- ([^:]{1,70}): (.+)$/.exec(ln);
+            const note = label === "Price band" ? /^(.+?) \(([^()]*)\)$/.exec(r[2]) : null;
+            html += '<div class="dc-row"><span>' + escT(r[1])
+              + (note ? "<i>" + escT(note[2]) + "</i>" : "") + "</span><b>"
+              + dcTxt(note ? note[1] : r[2]) + "</b></div>";
+          } else if (label === "Lanes" && ln.startsWith("- ")) {
+            html += dcLane(ln.slice(2));
+          } else if (label === "Lanes" && / - (lead lane|a light presence)\b/.test(ln) && !ln.includes(" · ") && !ln.startsWith("• ")) {
+            html += dcLane(ln);
+          } else if (/^• .{1,60}$/.test(ln) && !ln.includes(" - ") && (label === "Price band" || label === "Entity" || label === "Departments" || label === "Lanes")) {
+            html += '<div class="dc-doorlab">' + escT(ln.slice(2)) + "</div>";
+          } else if (ln.startsWith("Basis: ") || ln.startsWith("Reported (") || ln.startsWith("Also: ")) {
+            html += '<div class="dc-reported">' + dcTxt(ln) + "</div>";
+          } else if (label === "Sale snapshot" && !/^not on record$/i.test(ln.trim())) {
+            html += '<div class="dc-sale"><span class="dc-saledot"></span><div>' + dcTxt(ln) + "</div></div>";
+          } else if (label === "Contact" && /^(Buyer|Buyers on record)/.test(ln)) {
+            html += '<div class="dc-buyer">' + dcTxt(ln) + "</div>";
+          } else if (ln === "Ask for the full record for the rest.") {
+            html += '<div class="dc-ask">' + escT(ln) + " &rarr;</div>";
+          } else if (ln.startsWith("• ")) {
+            html += '<div class="dc-bullet"><span class="dc-dot">•</span><span>' + linkify(leadSplit(ln.slice(2))) + "</span></div>";
+          } else if (ln.startsWith("  – ")) {
+            html += '<div class="dc-sub"><span class="dc-dot">–</span><span>' + dcTxt(ln.slice(4)) + "</span></div>";
+          } else {
+            html += "<div>" + dcTxt(ln) + "</div>";
+          }
+        }
+        flushChips(); flushTaps();
+        return html;
+      };
       if (secs.length) {
-        cardHtml += '<div class="dc-sections">' + secs.map((sv, i) =>
-          '<div class="dc-sec dc-t' + (i % 5) + '"><span class="dc-lab">' + escH(sv[0]) + '</span>' + secBody(sv[1]) + '</div>'
+        // v200: a slim card (it ends by asking for the full
+        // record) lays its essentials out as quick boxes - doors,
+        // lanes and contact wide, price and the rest two across.
+        const dcSlim = secs.some((sv) => sv[1].includes("Ask for the full record for the rest."));
+        cardHtml += '<div class="dc-sections' + (dcSlim ? " dc-slim" : "") + '">' + secs.map((sv, i) =>
+          '<div class="dc-sec dc-t' + (i % 5) + (["Doors", "Lanes", "Contact"].includes(sv[0]) ? " dc-wide" : "") + '"><span class="dc-lab">' + escH(sv[0]) + '</span>' + secBody(sv[0], sv[1]) + '</div>'
         ).join("") + '</div>';
       }
     }
