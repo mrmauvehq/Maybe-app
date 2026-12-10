@@ -681,7 +681,36 @@
     if (hrs < 24) return hrs + (hrs === 1 ? " hour ago" : " hours ago");
     const days = Math.round(hrs / 24);
     if (days < 30) return days + (days === 1 ? " day ago" : " days ago");
-    return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+    // document dates sit at UTC midnight - UTC, or they read a day early
+    return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+  }
+  // Sort date (Dec 10, 2026): clean_feed.sort_at is the landed
+  // date when a document reached the desk within 30 days of its
+  // own date, the document date for older backfill - so a Nov 23
+  // document that landed Dec 10 sits at the top instead of buried
+  // at 63, and the archive keeps document order. published_at is
+  // never touched. When the two dates differ materially (over
+  // three days, inside the 30-day window that moved the row), the
+  // byline prints both, honestly: "document Nov 23 - on the desk
+  // Dec 10" (with a middle dot). Document dates are date-only at
+  // UTC midnight, so they format in UTC or they read a day early
+  // west of Greenwich; the landed stamp formats local.
+  function wireDay(iso, utc) {
+    const d = new Date(iso);
+    if (isNaN(d)) return "";
+    const opts = { month: "short", day: "numeric" };
+    if (utc) opts.timeZone = "UTC";
+    const yr = utc ? d.getUTCFullYear() : d.getFullYear();
+    if (yr !== new Date().getFullYear()) opts.year = "numeric";
+    return d.toLocaleDateString("en-US", opts);
+  }
+  function wireDateLabel(w) {
+    if (!w.published_at) return wireAge(w.fetched_at);
+    if (w.fetched_at) {
+      const lag = (new Date(w.fetched_at) - new Date(w.published_at)) / 86400000;
+      if (lag > 3 && lag <= 30) return "document " + wireDay(w.published_at, true) + " \u00b7 on the desk " + wireDay(w.fetched_at, false);
+    }
+    return wireAge(w.published_at);
   }
   // Standfirst: the document's own opening words, at most ~160 chars.
   // Filing furniture (EX-99.1 exhibit heads, exhibit filenames), page
@@ -801,7 +830,7 @@
   function wireItem(w) {
     const cat = w.category ? (FEED_CAT_LABEL[w.category] || w.category.replace(/_/g, " ").toUpperCase()) : "";
     const lede = wireLede(w);
-    const dt = wireAge(w.published_at);
+    const dt = wireDateLabel(w);
     const illus = w.illustration_url ? "<div class='fr-illus'><img src='" + esc(w.illustration_url) + "' alt='' loading='lazy'></div>" : "";
     return "<div class='fr-item'>" +
       illus +
@@ -814,8 +843,8 @@
   }
   function wireFetchPage() {
     return sb.from("clean_feed")
-      .select("source_kind, source_name, title, url, category, published_at, fetched_at, body_text, illustration_url")
-      .order("published_at", { ascending: false, nullsFirst: false })
+      .select("source_kind, source_name, title, url, category, published_at, fetched_at, sort_at, body_text, illustration_url")
+      .order("sort_at", { ascending: false, nullsFirst: false })
       .order("fetched_at", { ascending: false })
       .range(wireOffset, wireOffset + WIRE_PAGE - 1);
   }
