@@ -358,6 +358,32 @@
   @media (min-width:1024px) {
     #pageFrontRow .card { max-width:1024px; margin-left:auto; margin-right:auto; }
   }
+  /* Front Row - full art, tight type (Dec 10, 2026, Jay approved
+     the mock and ruled Mauve may shorten headlines, numbers exact).
+     The v3 drawing is the reason to open Front Row, so it keeps the
+     screen: one tall frame every story, art whole and never cropped
+     (contain), scroll rhythm instead of random heights. The type
+     stops shouting over it: small mauve kicker, serif headline in
+     its own case (Mauve display_headline where written, issuer
+     title where not), a dek of at most two lines, source and date
+     small, Document link, hairline divider in place of the 18px
+     black slab. Presentation + the two writing fields only; order,
+     dates and paging unchanged. Scoped to #pageFrontRow. */
+  #pageFrontRow #wireList { border-top:1px solid #171214; }
+  #pageFrontRow #wireList .fr-item:not(:first-child) { border-top:1px solid #171214; }
+  #pageFrontRow .fr-item { padding:10px 0 18px; }
+  #pageFrontRow .fr-illus { margin:0; background:#fff; height:392px; display:flex; align-items:center; justify-content:center; overflow:hidden; }
+  #pageFrontRow .fr-illus img { width:100%; height:100%; object-fit:contain; }
+  #pageFrontRow .fr-cat { padding:12px 19px 0; font-size:10px; font-weight:800; letter-spacing:2.6px; }
+  #pageFrontRow .fr-head { padding:0 19px; font-family:Georgia, "Times New Roman", serif; font-size:23px; line-height:1.14; font-weight:400; letter-spacing:-.2px; text-transform:none; margin-top:6px; }
+  #pageFrontRow .fr-stand { padding:0 19px; font-size:14px; line-height:1.42; color:#6b6165; margin-top:7px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  #pageFrontRow .fr-src { padding:0 19px; margin-top:10px; font-size:10.5px; display:flex; gap:7px; flex-wrap:wrap; align-items:baseline; }
+  #pageFrontRow .fr-src .nm { letter-spacing:1.2px; }
+  #pageFrontRow .fr-src .doc { margin-left:auto; color:#6e2b3f; font-weight:700; text-decoration:none; white-space:nowrap; }
+  @media (min-width:1024px) {
+    #pageFrontRow .fr-illus { height:600px; }
+    #pageFrontRow .fr-head { font-size:27px; }
+  }
   .fr-more { text-align:center; margin-top:16px; }
   .fr-more button { width:auto; background:#fff; color:var(--plum); border:1px solid var(--plum); border-radius:999px; padding:8px 24px; font-size:11.5px; font-weight:700; letter-spacing:2.5px; cursor:pointer; text-transform:uppercase; }
   .fr-more button:disabled { opacity:.55; cursor:default; }
@@ -861,21 +887,28 @@
   let wireDone = false;
   function wireItem(w) {
     const cat = w.category ? (FEED_CAT_LABEL[w.category] || w.category.replace(/_/g, " ").toUpperCase()) : "";
-    const lede = wireLede(w);
+    // Mauve writing where it exists (Jay, Dec 10, 2026): shortened
+    // neutral headline, numbers exact, dek from the body. The
+    // issuer title stays in the record and on the document itself,
+    // one tap away. Archive rows without writing fall back to the
+    // issuer title and the opening-text standfirst - never blank.
+    const lede = w.dek || wireLede(w);
+    const head = w.display_headline || w.title;
     const dt = wireDateLabel(w);
     const illus = w.illustration_url ? "<div class='fr-illus'><img src='" + esc(w.illustration_url) + "' alt='' loading='lazy'></div>" : "";
     return "<div class='fr-item'>" +
       illus +
       (cat ? "<div class='fr-cat'>" + esc(cat) + "</div>" : "") +
-      "<div class='fr-head'><a href='" + esc(w.url) + "' target='_blank' rel='noopener'>" + esc(w.title) + "</a></div>" +
+      "<div class='fr-head'><a href='" + esc(w.url) + "' target='_blank' rel='noopener' title='" + esc(w.title) + "'>" + esc(head) + "</a></div>" +
       (lede ? "<div class='fr-stand'>" + esc(lede) + "</div>" : "") +
       "<div class='fr-src'><span class='nm'>" + esc(wireSource(w)) + "</span>" +
-      (dt ? "<span class='dt'> &nbsp;·&nbsp; " + esc(dt) + "</span>" : "") + "</div>" +
+      (dt ? "<span class='dt'>" + esc(dt) + "</span>" : "") +
+      "<a class='doc' href='" + esc(w.url) + "' target='_blank' rel='noopener'>Document -&gt;</a></div>" +
     "</div>";
   }
   function wireFetchPage() {
     return sb.from("clean_feed")
-      .select("source_kind, source_name, title, url, category, published_at, fetched_at, sort_at, body_text, illustration_url")
+      .select("source_kind, source_name, title, display_headline, dek, url, category, published_at, fetched_at, sort_at, body_text, illustration_url")
       .order("sort_at", { ascending: false, nullsFirst: false })
       .order("fetched_at", { ascending: false })
       .range(wireOffset, wireOffset + WIRE_PAGE - 1);
