@@ -1565,7 +1565,7 @@
   function renderHero() {
     const hero = $("deskHero");
     const v = deskSpecimens.filter(sp => sp.standing === "verified");
-    $("deskCount").innerHTML = "<b>" + v.length + " VERIFIED CAMPAIGN" + (v.length === 1 ? "" : "S") + "</b> &nbsp;\u00B7&nbsp; " + deskGenres.length + " GENRES ON THE SHELF";
+    $("deskCount").innerHTML = "<b>" + v.length + " CHECKED CAMPAIGN" + (v.length === 1 ? "" : "S") + "</b> &nbsp;\u00B7&nbsp; " + deskGenres.length + " GENRES ON THE SHELF";
     const lead = v.find(sp => sp.frame_url);
     if (!lead) { hero.innerHTML = ""; return; }
     const g = deskGenres.find(x => x.genre_id === lead.genre_id) || {};
@@ -1644,7 +1644,7 @@
                 "<span class='cap'>" + esc((sp.visual_kind === "film" ? "FILM" : "STILLS") + " \u00B7 " + sp.brand_name + " " + sp.campaign_name) + "</span></a>";
             }
             return "<div class='cd-ccard' data-spec='" + sp.specimen_id + "'><div class='hd'><span class='bn'>" + esc(sp.brand_name.toUpperCase()) + "</span>" +
-              "<span class='cd-pills'><span class='cd-pill'>VERIFIED</span>" + (inMyLanes(sp) ? "<span class='cd-pill lane'>IN YOUR LANES</span>" : "<span class='cd-pill bench'>BENCHMARK</span>") + "</span></div>" +
+              "<span class='cd-pills'><span class='cd-pill'>CHECKED</span>" + (inMyLanes(sp) ? "<span class='cd-pill lane'>IN YOUR LANES</span>" : "<span class='cd-pill bench'>BENCHMARK</span>") + "</span></div>" +
               "<div class='sub'>" + esc(sp.campaign_name) + " \u00B7 " + esc(fmtDate(sp)) + "</div>" + tile +
               (sp.elements_mechanic ? "<div class='cd-prose'>" + esc(sp.elements_mechanic) + "</div>" : "") +
               "<span class='cd-inspectlink'>Inspect Campaign \u2192</span></div>";
@@ -1763,7 +1763,7 @@
       "<button class='cd-back' id='deskBack1'>\u2190 All campaigns in this genre</button>" +
       "<div class='cd-dbrand'>" + esc(sp.brand_name.toUpperCase()) + "</div>" +
       "<div class='cd-dcamp'>" + esc(sp.campaign_name) + " \u00B7 " + esc(fmtDate(sp)) + "</div>" +
-      (sp.standing === "draft" ? "<span class='cd-dtag'>DRAFT - NOT VERIFIED</span>" : "<span class='cd-dtag ok'>VERIFIED</span>") +
+      (sp.standing === "draft" ? "<span class='cd-dtag'>DRAFT - NOT CHECKED</span>" : "<span class='cd-dtag ok'>CHECKED</span>") +
       " <span class='cd-scope" + (inMyLanes(sp) ? " lane" : "") + "'>" + (inMyLanes(sp) ? "IN YOUR LANES" : "BENCHMARK") + "</span>" +
       "<div class='cd-sec'><h3>THE ELEMENTS</h3><div class='cd-panel'>" +
         el("Setting", sp.elements_setting) + el("Casting", sp.elements_casting) + el("Product's role", sp.elements_product_role) + el("Execution", sp.elements_mechanic) + "</div></div>" +
