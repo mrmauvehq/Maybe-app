@@ -182,6 +182,17 @@
   .msg .stream-note { margin-top:8px; font-size:12.5px; opacity:.65; }
   @keyframes streamPulse { 0%,100% { opacity:.25; } 50% { opacity:1; } }
   @media (prefers-reduced-motion: reduce) { .msg .stream-status::before { animation:none; } }
+  /* Thimble presence mark (Dec 11, 2026): the still thimble sits on
+     the empty Concierge home; while an answer is being checked the
+     Tilt & Tap animation runs in the thread; when the answer lands
+     (or fails) it settles to a small still byline over the answer.
+     A pulse only - no fake progress, no percentage. */
+  .mv-home-thimble { display:flex; justify-content:center; padding:2px 0 10px; }
+  .mv-home-thimble[hidden] { display:none; }
+  .mv-home-thimble svg { width:54px; height:auto; display:block; }
+  .mv-th-row { display:flex; align-items:flex-end; margin:0 0 2px 2px; }
+  .mv-th-row svg { width:48px; height:auto; display:block; transition:width .35s ease; }
+  .mv-th-row.done svg { width:20px; }
   .ansmenu { position:fixed; z-index:999; min-width:180px; background:#fff; border:1px solid var(--line);
     border-radius:14px; box-shadow:0 8px 28px rgba(109,46,70,.18); padding:6px 0; }
   .ansmenu button { display:block; width:100%; background:none; border:none; color:var(--ink);
@@ -599,6 +610,7 @@
         <div class="cg-welcome">Welcome to Mauve. I'm your Concierge - the house's memory, its eyes on the market, and a partner at your desk, from invoices to campaigns. Ask, and I'll pull it.</div>
       </div>
       <div class="chatlog" id="chatLog"></div>
+      <div class="mv-home-thimble" id="cgHomeThimble" aria-hidden="true"><svg viewBox="0 0 120 112"><path d="M27 80 L29.5 46 C31 27 43 13 60 13 C77 13 89 27 90.5 46 L93 80 Z" fill="#111111"/><path d="M40 72 L41.5 47 C42.5 33 47 25 53 20 C45.5 25.5 39.5 36 38.5 49 L38 72 Z" fill="#FFFFFF"/><circle cx="60" cy="27" r="3.8" fill="#915F6D"/><circle cx="48" cy="38" r="3.1" fill="#FFFFFF"/><circle cx="60" cy="38" r="3.1" fill="#FFFFFF"/><circle cx="72" cy="38" r="3.1" fill="#FFFFFF"/><circle cx="42" cy="50" r="3.1" fill="#FFFFFF"/><circle cx="54" cy="50" r="3.1" fill="#FFFFFF"/><circle cx="66" cy="50" r="3.1" fill="#FFFFFF"/><circle cx="78" cy="50" r="3.1" fill="#FFFFFF"/><circle cx="41" cy="62" r="3.1" fill="#FFFFFF"/><circle cx="53" cy="62" r="3.1" fill="#FFFFFF"/><circle cx="65" cy="62" r="3.1" fill="#FFFFFF"/><circle cx="77" cy="62" r="3.1" fill="#FFFFFF"/><circle cx="45" cy="73" r="3.1" fill="#FFFFFF"/><circle cx="57" cy="73" r="3.1" fill="#FFFFFF"/><circle cx="69" cy="73" r="3.1" fill="#FFFFFF"/><rect x="21" y="85" width="78" height="11" rx="3.5" fill="#111111"/></svg></div>
       <div class="chip" id="attChip"><span id="attName"></span><button id="attClear" title="Remove attachment">x</button></div>
       <div class="chatrow">
         <button class="attachbtn" id="attachBtn" title="Attach a photo or video" aria-label="Attach a photo or video">+</button>
@@ -1110,6 +1122,7 @@
     if (activeSendId) return;
     chatHistory.length = 0;
     $("chatLog").innerHTML = "";
+    mvSyncHomeThimble();
     try { localStorage.removeItem(THREAD_KEY); } catch (e) {}
     // The welcome stands in the card header; the log simply empties.
   };
@@ -1971,7 +1984,103 @@
     d.className = "msg " + cls; d.textContent = text;
     $("chatLog").appendChild(d);
     $("chatLog").scrollTop = $("chatLog").scrollHeight;
+    mvSyncHomeThimble();
     return d;
+  }
+  // ---- Thimble presence mark (Dec 11, 2026) ---------------------
+  // Still on the empty home, Tilt & Tap while Mauve checks, settles
+  // to a small still byline when the answer lands or fails. Inline
+  // SVG driven by requestAnimationFrame - no GIF, no fake progress.
+  // Reduced motion gets the still mark only.
+  const MV_TH_STILL = '<svg viewBox="0 0 120 112" aria-hidden="true"><path d="M27 80 L29.5 46 C31 27 43 13 60 13 C77 13 89 27 90.5 46 L93 80 Z" fill="#111111"/><path d="M40 72 L41.5 47 C42.5 33 47 25 53 20 C45.5 25.5 39.5 36 38.5 49 L38 72 Z" fill="#FFFFFF"/><circle cx="60" cy="27" r="3.8" fill="#915F6D"/><circle cx="48" cy="38" r="3.1" fill="#FFFFFF"/><circle cx="60" cy="38" r="3.1" fill="#FFFFFF"/><circle cx="72" cy="38" r="3.1" fill="#FFFFFF"/><circle cx="42" cy="50" r="3.1" fill="#FFFFFF"/><circle cx="54" cy="50" r="3.1" fill="#FFFFFF"/><circle cx="66" cy="50" r="3.1" fill="#FFFFFF"/><circle cx="78" cy="50" r="3.1" fill="#FFFFFF"/><circle cx="41" cy="62" r="3.1" fill="#FFFFFF"/><circle cx="53" cy="62" r="3.1" fill="#FFFFFF"/><circle cx="65" cy="62" r="3.1" fill="#FFFFFF"/><circle cx="77" cy="62" r="3.1" fill="#FFFFFF"/><circle cx="45" cy="73" r="3.1" fill="#FFFFFF"/><circle cx="57" cy="73" r="3.1" fill="#FFFFFF"/><circle cx="69" cy="73" r="3.1" fill="#FFFFFF"/><rect x="21" y="85" width="78" height="11" rx="3.5" fill="#111111"/></svg>';
+  const MV_TH_ANIM = '<svg viewBox="-10 -26 140 142" aria-hidden="true">'
+    + '<g class="mv-th-tilt"><path d="M27 80 L29.5 46 C31 27 43 13 60 13 C77 13 89 27 90.5 46 L93 80 Z" fill="#111111"/>'
+    + '<path d="M40 72 L41.5 47 C42.5 33 47 25 53 20 C45.5 25.5 39.5 36 38.5 49 L38 72 Z" fill="#FFFFFF"/>'
+    + '<g fill="#FFFFFF"><circle cx="48" cy="38" r="3.1"/><circle cx="60" cy="38" r="3.1"/><circle cx="72" cy="38" r="3.1"/><circle cx="42" cy="50" r="3.1"/><circle cx="54" cy="50" r="3.1"/><circle cx="66" cy="50" r="3.1"/><circle cx="78" cy="50" r="3.1"/><circle cx="41" cy="62" r="3.1"/><circle cx="53" cy="62" r="3.1"/><circle cx="65" cy="62" r="3.1"/><circle cx="77" cy="62" r="3.1"/><circle cx="45" cy="73" r="3.1"/><circle cx="57" cy="73" r="3.1"/><circle cx="69" cy="73" r="3.1"/></g>'
+    + '<circle class="mv-th-apex" cx="60" cy="27" r="3.8" fill="#FFFFFF"/>'
+    + '<rect x="21" y="85" width="78" height="11" rx="3.5" fill="#111111"/>'
+    + '<g fill="none" stroke="#111111"><circle class="mv-th-rip1" cx="60" cy="27" r="8" stroke-width="1.6" opacity="0"/><circle class="mv-th-rip2" cx="60" cy="27" r="12.5" stroke-width="1.4" opacity="0"/></g></g>'
+    + '<g class="mv-th-needle"><path d="M0 -38 C 3 -22, 3.6 -2, 3.6 15 C 3.6 27, 2.2 34, 0 40 C -2.2 34, -3.6 27, -3.6 15 C -3.6 -2, -3 -22, 0 -38 Z" fill="#9BA1A8"/><ellipse cx="0" cy="-24" rx="1.8" ry="6.5" fill="#FFFFFF"/><path d="M0 -24 C 14 -37, 29 -24, 22 -8 C 18 2, 28 9, 35 1" fill="none" stroke="#915F6D" stroke-width="2.6" stroke-linecap="round"/></g></svg>';
+  function mvThReduced() {
+    try { return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches); }
+    catch (e) { return false; }
+  }
+  function mvSyncHomeThimble() {
+    const h = $("cgHomeThimble"), log = $("chatLog");
+    if (h && log) h.hidden = log.children.length > 0;
+  }
+  // One Tilt & Tap loop, 3.2s: rock/listen, needle swings over, tap,
+  // ripple, settle upright with the apex dimple mauve.
+  function mvThState(p) {
+    let tilt, nx, ny, nrot, rip = 0, mauve = 0, squash = 1;
+    if (p < 0.50) {
+      tilt = 7 * Math.sin(p / 0.50 * Math.PI * 2);
+      nx = 100 + 3 * Math.sin(p / 0.50 * Math.PI * 2);
+      ny = 24; nrot = 26 + 6 * Math.sin(p / 0.50 * Math.PI * 2);
+    } else if (p < 0.60) {
+      const q = (p - 0.50) / 0.10;
+      tilt = 7 * Math.sin(Math.PI * 2 + q * 1.2) * (1 - q);
+      nx = 100 - 40 * q; ny = 24 - 30 * q; nrot = 26 - 26 * q;
+    } else if (p < 0.66) {
+      const q2 = (p - 0.60) / 0.06;
+      tilt = -2 * q2; nx = 60; ny = -6 - 7 * q2; nrot = 0;
+    } else if (p < 0.80) {
+      const q3 = (p - 0.66) / 0.14;
+      tilt = -2 * (1 - q3); nx = 60 + 40 * q3; ny = -13 + 39 * q3;
+      nrot = 26 * q3; rip = Math.sin(q3 * Math.PI);
+      squash = 1 - 0.03 * Math.sin(q3 * Math.PI);
+    } else {
+      tilt = 0; nx = 100; ny = 26; nrot = 28; mauve = 1;
+    }
+    if (p >= 0.66 && p < 0.80) mauve = 0;
+    return { tilt, nx, ny, nrot, rip, mauve, squash };
+  }
+  function mvThApply(refs, s) {
+    refs.tilt.setAttribute("transform",
+      "rotate(" + s.tilt.toFixed(2) + " 60 90) translate(0 90) scale(1 "
+      + s.squash.toFixed(3) + ") translate(0 -90)");
+    refs.needle.setAttribute("transform",
+      "translate(" + s.nx.toFixed(1) + " " + s.ny.toFixed(1) + ") rotate(" + s.nrot.toFixed(1) + ")");
+    refs.rip1.setAttribute("opacity", (0.55 * s.rip).toFixed(2));
+    refs.rip2.setAttribute("opacity", (0.28 * s.rip).toFixed(2));
+    refs.apex.setAttribute("fill", s.mauve ? "#915F6D" : "#FFFFFF");
+  }
+  const mvThimbles = new Map(); // request_id -> { row, raf }
+  function mvThimbleShow(id, beforeEl) {
+    if (!id || mvThimbles.has(id)) return;
+    const log = $("chatLog");
+    if (!log || !beforeEl) return;
+    const row = document.createElement("div");
+    row.className = "mv-th-row";
+    row.setAttribute("aria-hidden", "true");
+    log.insertBefore(row, beforeEl);
+    const entry = { row, raf: null };
+    mvThimbles.set(id, entry);
+    if (mvThReduced()) { row.innerHTML = MV_TH_STILL; row.classList.add("done"); return; }
+    row.innerHTML = MV_TH_ANIM;
+    const refs = {
+      tilt: row.querySelector(".mv-th-tilt"),
+      needle: row.querySelector(".mv-th-needle"),
+      apex: row.querySelector(".mv-th-apex"),
+      rip1: row.querySelector(".mv-th-rip1"),
+      rip2: row.querySelector(".mv-th-rip2")
+    };
+    mvThApply(refs, mvThState(0));
+    const t0 = performance.now();
+    const loop = (now) => {
+      if (!mvThimbles.has(id)) return;
+      mvThApply(refs, mvThState(((now - t0) % 3200) / 3200));
+      entry.raf = requestAnimationFrame(loop);
+    };
+    entry.raf = requestAnimationFrame(loop);
+  }
+  function mvThimbleSettle(id) {
+    const entry = mvThimbles.get(id);
+    if (!entry) return;
+    mvThimbles.delete(id);
+    if (entry.raf) cancelAnimationFrame(entry.raf);
+    entry.row.innerHTML = MV_TH_STILL;
+    entry.row.classList.add("done");
   }
   // Thread + mailbox: the conversation survives leaving the page, and a
   // finished answer waits in the vault (concierge_mailbox) for the return.
@@ -2022,6 +2131,7 @@
     pendingWaiters.delete(p.id);
     let el = waiter && waiter.el && waiter.el.isConnected ? waiter.el : null;
     if (!el) el = addMsg("bot", "");
+    mvThimbleSettle(p.id);
     renderBot(el, "That one didn't come through.", { noCopy: true });
     el.appendChild(document.createElement("br"));
     const retry = document.createElement("button");
@@ -2044,7 +2154,7 @@
   // words or an answer in flight only gets a thin banner, because
   // an update never blows away a conversation. One auto-reload per
   // build per session, so a stale cache can never loop.
-  const APP_BUILD = "20261211-3";
+  const APP_BUILD = "20261211-4";
   function mvBuildNewer(latest) {
     const parts = (x) => String(x || "").split(/[^0-9]+/).filter(Boolean).map(Number);
     const a = parts(latest), b = parts(APP_BUILD);
@@ -2109,6 +2219,7 @@
             && chatHistory[i + 1] && chatHistory[i + 1].role === "model") { answered = true; break; }
         }
         if (answered) {
+          mvThimbleSettle(p.id);
           settledPending.add(p.id);
           pendingWaiters.delete(p.id);
           savePending(loadPending().filter((x) => x.id !== p.id));
@@ -2136,6 +2247,7 @@
             addMsg("me", p.q);
             el = addMsg("bot", "");
           }
+          mvThimbleSettle(p.id);
           renderBot(el, row.reply, { restored: true });
           chatHistory.push({ role: "user", text: p.q }, { role: "model", text: row.reply });
           settledPending.add(p.id);
@@ -4434,6 +4546,7 @@ async function buildReportPdf(PDFLib, rawText, subtitle) {
       nm.className = "attname"; nm.textContent = att.name; bubble.appendChild(nm);
     }
     const wait = addMsg("bot", att ? "Looking..." : "Thinking...");
+    mvThimbleShow(requestId, wait);
     registerPendingWaiter(requestId, shown, wait);
     const hist = chatHistory.slice();
     for (const p of loadPending()) {
@@ -4517,6 +4630,7 @@ async function buildReportPdf(PDFLib, rawText, subtitle) {
       syncPendingPoller();
       return;
     }
+    mvThimbleSettle(requestId);
     if (!keepPartial) renderBot(wait, reply);
     if (data && data.doc_url) {
       const a = document.createElement("a");
