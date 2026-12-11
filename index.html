@@ -564,7 +564,7 @@
     </div>
     <div class="card">
       <div id="err"></div>
-      <input id="email" type="email" value="mrmauvehq@gmail.com" autocomplete="username">
+      <input id="email" type="email" autocomplete="username">
       <input id="password" type="password" placeholder="Password" autocomplete="current-password">
       <button id="signIn">Sign in</button>
     </div>
@@ -2044,7 +2044,7 @@
   // words or an answer in flight only gets a thin banner, because
   // an update never blows away a conversation. One auto-reload per
   // build per session, so a stale cache can never loop.
-  const APP_BUILD = "20261211-2";
+  const APP_BUILD = "20261211-3";
   function mvBuildNewer(latest) {
     const parts = (x) => String(x || "").split(/[^0-9]+/).filter(Boolean).map(Number);
     const a = parts(latest), b = parts(APP_BUILD);
