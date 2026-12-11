@@ -109,6 +109,68 @@
   .dc-slim { grid-template-columns:1fr 1fr; }
   .dc-slim .dc-wide { grid-column:1 / -1; }
   @media (max-width:380px) { .dc-taps { grid-template-columns:1fr; } }
+  /* Answer presentation (Dec 11, 2026, Jay approved): verdict,
+     why and when it flips first; evidence and money only on tap.
+     Code renders the labelled pieces the model writes - the model
+     never writes layout, and a labelling miss falls back to the
+     plain answer. No drawing yet: there is no house spot-drawing
+     library, and Front Row art belongs to its own story. */
+  .msg.bot.mv-bubble { margin-right:0; border:none; padding:0; background:transparent; white-space:normal; }
+  .mv-card { border:1px solid #d8c6cd; border-radius:20px; overflow:hidden; background:linear-gradient(180deg,#fdf8fa,#fff 220px); white-space:normal; }
+  .mv-body { padding:16px 17px 17px; }
+  .mv-kick { font-size:10.5px; font-weight:800; letter-spacing:.18em; text-transform:uppercase; color:var(--plum); }
+  .mv-verdict { font-family:Georgia,"Times New Roman",serif; font-weight:400; font-size:27px; line-height:1.18; margin:7px 0 9px; }
+  .mv-why { font-size:15.5px; line-height:1.52; margin:0; }
+  .mv-flip { margin-top:14px; background:#f0e9ec; border-radius:14px; padding:12px 14px; font-size:14.5px; line-height:1.5; }
+  .mv-flip b { color:var(--plum); }
+  .mv-next { margin-top:14px; border-top:1px solid #f0e9ec; padding-top:11px; }
+  .mv-next ol { margin:7px 0 0; padding-left:20px; font-size:14.5px; line-height:1.5; }
+  .mv-next li { margin-top:3px; }
+  .mv-chips { display:flex; flex-wrap:wrap; gap:7px; margin-top:13px; }
+  .mv-chip { font-size:11.5px; font-weight:700; border:1px solid #d8c6cd; color:#5b4c53; border-radius:999px; padding:6px 10px; background:#fff; }
+  .mv-more { display:flex; gap:8px; margin-top:12px; }
+  .mv-more button { flex:1; width:auto; font:inherit; font-size:13px; font-weight:800; padding:12px 6px; border-radius:13px; border:1px solid var(--plum); background:#fff; color:var(--plum); cursor:pointer; }
+  .mv-more button.mv-solid { background:var(--plum); color:#fff; }
+  .mv-panel { border-top:1px solid var(--line); padding:16px 17px 17px; background:#fff; }
+  .mv-panel h3.mv-h { font-family:Georgia,"Times New Roman",serif; font-weight:400; font-size:21px; margin:5px 0 10px; }
+  .mv-vs { display:grid; grid-template-columns:1fr 1fr; gap:9px; }
+  @media (max-width:560px) { .mv-vs { grid-template-columns:1fr; } }
+  .mv-opt { border:1px solid var(--line); border-radius:17px; padding:13px 13px 11px; min-width:0; }
+  .mv-opt.mv-win { border:2px solid var(--plum); background:#fdf8fa; padding:12px 12px 10px; }
+  .mv-opt .mv-tag { font-size:9.5px; font-weight:800; letter-spacing:.14em; text-transform:uppercase; color:#6f6a6c; }
+  .mv-opt.mv-win .mv-tag { color:var(--plum); }
+  .mv-opt h4 { font-size:16px; margin:5px 0 2px; }
+  .mv-price { font-family:Georgia,"Times New Roman",serif; font-size:23px; }
+  .mv-opt ul { list-style:none; margin:9px 0 0; padding:0; }
+  .mv-opt li { font-size:13.5px; line-height:1.42; padding:5px 0 5px 17px; position:relative; border-top:1px solid #f0e9ec; }
+  .mv-opt li::before { content:""; position:absolute; left:1px; top:11px; width:7px; height:7px; border-radius:50%; background:#B784A7; }
+  .mv-opt li.mv-bad::before { background:#fff; border:1.5px solid #b4552d; width:5px; height:5px; }
+  .mv-real { font-size:14.5px; line-height:1.5; margin-top:13px; }
+  .mv-real .mv-kick { display:block; margin-bottom:4px; }
+  .mv-ev { border:1px solid var(--line); border-radius:17px; overflow:hidden; margin-top:4px; }
+  .mv-evrow { display:flex; gap:13px; padding:12px 15px; border-top:1px solid #f0e9ec; align-items:baseline; }
+  .mv-evrow:first-child { border-top:0; }
+  .mv-evdate { font-size:11px; font-weight:800; letter-spacing:.05em; color:var(--plum); min-width:82px; text-transform:uppercase; line-height:1.35; }
+  .mv-evrow p { font-size:13.5px; line-height:1.45; margin:0; }
+  .mv-evkind { display:block; font-size:11px; color:#6f6a6c; margin-top:2px; }
+  .mv-basis { font-size:13.5px; line-height:1.5; margin:0; }
+  .mv-cannot { font-size:13px; color:#5b4c53; line-height:1.52; margin-top:13px; }
+  .mv-cannot .mv-kick { display:block; margin-bottom:4px; }
+  .mv-tablewrap { overflow-x:auto; border:1px solid var(--line); border-radius:17px; }
+  .mv-table { width:100%; border-collapse:collapse; font-size:14px; table-layout:fixed; }
+  .mv-table th:first-child, .mv-table td:first-child { width:30%; }
+  .mv-table th { overflow-wrap:break-word; }
+  .mv-table th, .mv-table td { padding:11px 10px; text-align:right; border-top:1px solid #f0e9ec; font-variant-numeric:tabular-nums; }
+  .mv-table th:first-child, .mv-table td:first-child { text-align:left; color:#4a3f44; }
+  .mv-table thead th { border-top:0; background:#f7f2f4; font-size:11px; letter-spacing:.08em; text-transform:uppercase; }
+  .mv-table td b { font-family:Georgia,"Times New Roman",serif; font-size:17px; font-weight:400; }
+  .mv-dash { color:#b7aab0; }
+  .mv-cost { width:100%; max-width:100%; margin:0; padding:7px 9px; font-size:16px; text-align:right; border:1px dashed #a87c90; border-radius:9px; color:var(--ink); background:#fff; }
+  .mv-cost::placeholder { color:var(--plum); font-size:12.5px; font-weight:800; }
+  .mv-moneynote { background:#fdf8fa; border:1px solid #e9d7e0; border-radius:14px; padding:12px 14px; font-size:13.5px; line-height:1.5; margin-top:10px; }
+  .mv-moneynote .mv-unsaved { display:block; margin-top:6px; font-size:11.5px; color:#6f6a6c; }
+  .mv-outside { border:1px solid var(--line); border-radius:12px; padding:9px 12px; margin-top:8px; background:#fff; white-space:normal; }
+  .mv-outside:first-child { margin:0 0 8px; }
   .copybtn { margin-top:9px; padding:3px 11px; font-size:11.5px; font-weight:600; border-radius:999px;
     background:none; color:var(--plum); border:1px solid var(--line); width:auto; opacity:.8; }
   .msg.bot.pressing { -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; background:#f4eff1; }
@@ -2352,6 +2414,357 @@
     });
   }
   let lastReport = null; // the last served store report { text, name, btn, el } - the export trigger's target
+  // mauve-presentation-start (Dec 11, 2026, Jay approved)
+  // Short first, deep on tap. Advice answers may arrive as labelled
+  // pieces - markers on their own lines - plus one code-appended
+  // meta line carrying what code already knows (record count, dates,
+  // evidence rows), so the model never retypes a date we hold and
+  // never does arithmetic:
+  //   [[mauve-verdict]] one line
+  //   [[mauve-why]] two or three sentences
+  //   [[mauve-flip]] optional - when the answer changes
+  //   [[mauve-choice]] optional - "A: name - $45", + and - bullets,
+  //     "B: ...", "Pick: A|B", "Real question: ..."
+  //   [[mauve-next]] optional, [[mauve-cannot]] optional, [[/mauve]]
+  //   [[mauve-meta: {"records":4,"from":"December 2025",...}]]
+  // The fallback is hard: if the labels are missing, duplicated,
+  // unknown or structurally broken, this returns null and the caller
+  // renders today's plain answer with every marker stripped, so a
+  // formatting miss can never break an answer and a client never
+  // sees a marker. A bad meta line only loses the meta - it is
+  // code-appended decoration, not the answer. Count overages (a
+  // fourth next step, a sixth bullet) render in full rather than
+  // losing the client's words. Expanding a panel is not a second
+  // call: evidence and money ride in the same answer, folded.
+  // This block is self-contained on purpose (escT if the app has
+  // defined it, its own escape otherwise) so the offline tests can
+  // lift it straight out of this file and test what actually ships.
+  const mvEsc = (typeof escT === "function") ? escT
+    : (t) => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  function mvInline(s) {
+    // Escape first, then the one piece of markdown an advice answer
+    // earns. No linkify here: advice prose carries no contacts, and
+    // model text never reaches an attribute in this renderer.
+    let h = mvEsc(String(s == null ? "" : s));
+    h = h.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+    h = h.replace(/`([^`]+)`/g, "$1");
+    h = h.replace(/(^|[^*])\*([^*\n]+)\*/g, "$1$2");
+    return h;
+  }
+  function mvStripMarkers(t) {
+    // Every marker out, meta line and all - the plain fallback and
+    // the copy button both read through this.
+    let s = String(t == null ? "" : t);
+    s = s.replace(/^[ \t]*\[\[mauve-meta:.*$/gim, "");
+    s = s.replace(/\[\[mauve-meta:[\s\S]*$/, "");
+    s = s.replace(/^[ \t]*\[\[\/?mauve(?:-[a-z-]+)?\]\][ \t]*$/gim, "");
+    s = s.replace(/\[\[\/?mauve(?:-[a-z-]+)?\]\]/gi, "");
+    return s.replace(/\n{3,}/g, "\n\n").trim();
+  }
+  function mvStreamStrip(t) {
+    // Streaming: the meta line is appended last by code, so anything
+    // from its marker on is held back whole, finished or not.
+    // Complete labels come out; a half-written marker at the end of
+    // the buffer is caught by streamSafeText's unclosed-[[ holdback.
+    let s = String(t == null ? "" : t);
+    const meta = s.search(/\[\[mauve-meta:/i);
+    if (meta >= 0) s = s.slice(0, meta);
+    return s.replace(/^[ \t]*\[\[\/?mauve(?:-[a-z-]+)?\]\][ \t]*\n?/gim, "")
+            .replace(/\[\[\/?mauve(?:-[a-z-]+)?\]\]/gi, "");
+  }
+  function mvCleanMeta(m) {
+    if (!m || typeof m !== "object" || Array.isArray(m)) return null;
+    const str = (v, n) => (typeof v === "string" && v.trim() && v.indexOf("[[") < 0)
+      ? v.trim().slice(0, n) : null;
+    // A kind is code's word for what a record is, and code's private
+    // vocabulary never reaches a client: no internal shelf words, no
+    // trade publication names (Jay's standing rules).
+    const kind = (v) => {
+      const k = str(v, 60);
+      if (!k || /\b(signals?|vault|filed|snapshot|wwd|bof|business of fashion|vogue business|fashionunited|just-style|drapers|paywall)\b/i.test(k)) return null;
+      return k;
+    };
+    const evidence = (Array.isArray(m.evidence) ? m.evidence.slice(0, 10) : [])
+      .map((e) => (e && typeof e === "object")
+        ? { title: str(e.title, 200), date: str(e.date, 40), kind: kind(e.kind) } : null)
+      .filter((e) => e && e.title);
+    const meta = {
+      records: (Number.isInteger(m.records) && m.records > 0 && m.records <= 100000) ? m.records : 0,
+      from: str(m.from, 40), to: str(m.to, 40), evidence: evidence,
+    };
+    return (meta.records || meta.from || meta.to || evidence.length) ? meta : null;
+  }
+  function mvPrice(name) {
+    // The retail price is read from the option's own name line and
+    // nowhere else - a dollar figure inside a bullet is prose, not
+    // a price we get to put in a table.
+    const m = /\$\s?([\d,]+(?:\.\d{1,2})?)/.exec(String(name));
+    if (!m) return { name: String(name).trim(), price: null };
+    const price = Number(m[1].replace(/,/g, ""));
+    if (!isFinite(price) || price <= 0) return { name: String(name).trim(), price: null };
+    // "The charm - $45" reads as a name and a price, not twice.
+    const cleaned = String(name).replace(/\s*[-:]\s*\$\s?[\d,]+(?:\.\d{1,2})?\s*$/, "")
+      .replace(/\s*\(\$\s?[\d,]+(?:\.\d{1,2})?\)\s*$/, "").trim();
+    return { name: cleaned || String(name).trim(), price: price };
+  }
+  function mvParseChoice(lines) {
+    const options = [];
+    let cur = null, pick = null, pickNote = null, real = null;
+    for (const raw of lines) {
+      const ln = raw.trim();
+      if (!ln) continue;
+      let m;
+      if ((m = /^([AB])\s*[:.)]\s+(.+)$/.exec(ln)) && !pick && !real) {
+        if (options.some((o) => o.letter === m[1])) return null;
+        const p = mvPrice(m[2].replace(/\*\*/g, ""));
+        if (!p.name) return null;
+        cur = { letter: m[1], name: p.name, price: p.price, bullets: [] };
+        options.push(cur);
+      } else if ((m = /^Pick\s*:\s*([AB])\s*(?:[-:]\s*(.*))?$/i.exec(ln))) {
+        if (pick) return null;
+        pick = m[1].toUpperCase();
+        pickNote = (m[2] || "").trim() || null;
+        cur = null;
+      } else if ((m = /^Real question\s*:\s*(.+)$/i.exec(ln))) {
+        if (real) return null;
+        real = m[1].trim();
+        cur = null;
+      } else if (cur && (m = /^\+\s*(.+)$/.exec(ln))) {
+        cur.bullets.push({ good: true, text: m[1].trim() });
+      } else if (cur && (m = /^[-–]\s+(.+)$/.exec(ln))) {
+        cur.bullets.push({ good: false, text: m[1].trim() });
+      } else {
+        return null; // a line in no known shape - the plain answer keeps it
+      }
+    }
+    if (options.length !== 2 || options[0].letter !== "A" || options[1].letter !== "B") return null;
+    if (options.some((o) => !o.bullets.length)) return null;
+    return { options: options, pick: pick, pickNote: pickNote, real: real };
+  }
+  function parseMauveAnswer(text) {
+    let s = String(text == null ? "" : text).replace(/\r\n?/g, "\n");
+    let meta = null;
+    const mm = s.match(/^[ \t]*\[\[mauve-meta:[ \t]*(\{.*\})[ \t]*\]\][ \t]*$/m);
+    if (mm) { try { meta = mvCleanMeta(JSON.parse(mm[1])); } catch (e) { meta = null; } }
+    s = s.replace(/^[ \t]*\[\[mauve-meta:.*$/gim, "").replace(/\[\[mauve-meta:[\s\S]*$/, "");
+    if (!/\[\[\/?mauve\b/i.test(s)) return null;
+    const blocks = {}, pre = [], post = [];
+    let cur = null, ended = false, seen = false;
+    for (const ln of s.split("\n")) {
+      const m = /^[ \t]*\[\[(?:mauve-(verdict|why|flip|choice|next|cannot)|(\/mauve))\]\][ \t]*$/i.exec(ln);
+      if (m) {
+        seen = true;
+        if (m[2]) { if (ended) return null; ended = true; cur = null; continue; }
+        const key = m[1].toLowerCase();
+        if (ended || blocks[key]) return null; // after the close, or said twice
+        blocks[key] = [];
+        cur = key;
+        continue;
+      }
+      if (/\[\[\/?mauve\b/i.test(ln)) return null; // unknown or inline marker
+      if (cur) blocks[cur].push(ln);
+      else if (ended) post.push(ln);
+      else pre.push(ln);
+    }
+    if (!seen || !blocks.verdict || !blocks.why) return null;
+    const flat = (k) => blocks[k] ? blocks[k].join(" ").replace(/\s+/g, " ").trim() : null;
+    for (const k of Object.keys(blocks)) if (!blocks[k].join("").trim()) return null;
+    const verdict = flat("verdict").replace(/\*\*/g, "").replace(/^#+\s*/, "");
+    const why = flat("why");
+    // A verdict is one line and a why is a few sentences. Far past
+    // that, the labels were not really followed, and the plain
+    // answer reads better than a card pretending otherwise.
+    if (!verdict || verdict.length > 280 || !why || why.length > 1600) return null;
+    let choice = null;
+    if (blocks.choice) { choice = mvParseChoice(blocks.choice); if (!choice) return null; }
+    const next = blocks.next
+      ? blocks.next.map((l) => l.trim().replace(/^(?:[-*•]|\d+[.)])\s+/, "")).filter(Boolean) : null;
+    if (blocks.next && !next.length) return null;
+    const cannot = flat("cannot");
+    return {
+      verdict: verdict, why: why, flip: flat("flip"), choice: choice,
+      next: next,
+      cannot: cannot ? cannot.replace(/^what we cannot prove\s*[:.]\s*/i, "") : null,
+      meta: meta,
+      pre: pre.join("\n").trim(), post: post.join("\n").trim(),
+    };
+  }
+  function mvMoney(n) {
+    const neg = n < 0, a = Math.abs(n);
+    return (neg ? "-$" : "$") + a.toLocaleString("en-US",
+      { minimumFractionDigits: a % 1 ? 2 : 0, maximumFractionDigits: 2 });
+  }
+  function mvMoneyMath(retail, cost) {
+    // The only arithmetic in the card, in code, from the retail the
+    // answer named and a cost the client typed. Nothing is guessed.
+    if (!isFinite(retail) || retail <= 0 || !isFinite(cost) || cost < 0) return null;
+    const profit = Math.round((retail - cost) * 100) / 100;
+    return { profit: profit, margin: Math.round((profit / retail) * 1000) / 10 };
+  }
+  function mvDateRange(meta) {
+    if (!meta) return null;
+    if (meta.from && meta.to && meta.from !== meta.to) return meta.from + " - " + meta.to;
+    return meta.from || meta.to || null;
+  }
+  function mvChoiceHtml(c) {
+    let h = '<div class="mv-kick">The choice</div><h3 class="mv-h">Side by side</h3><div class="mv-vs">';
+    for (const o of c.options) {
+      const win = c.pick === o.letter;
+      h += '<div class="mv-opt' + (win ? " mv-win" : "") + '"><div class="mv-tag">Option ' + o.letter
+        + (win ? " &middot; Our pick" : "") + '</div><h4>' + mvInline(o.name) + "</h4>"
+        + (o.price != null ? '<div class="mv-price">' + mvEsc(mvMoney(o.price)) + "</div>" : "")
+        + "<ul>" + o.bullets.map((b) => '<li' + (b.good ? "" : ' class="mv-bad"') + ">"
+          + mvInline(b.text) + "</li>").join("") + "</ul></div>";
+    }
+    h += "</div>";
+    if (c.pickNote) h += '<p class="mv-real">' + mvInline(c.pickNote) + "</p>";
+    if (c.real) h += '<p class="mv-real"><span class="mv-kick">The real question</span>' + mvInline(c.real) + "</p>";
+    return h;
+  }
+  function mvEvidenceHtml(a) {
+    let h = "";
+    if (a.choice) h += mvChoiceHtml(a.choice);
+    const meta = a.meta;
+    if (meta && meta.evidence.length) {
+      h += '<div class="mv-kick"' + (a.choice ? ' style="margin-top:18px"' : "")
+        + '>What our records say</div><h3 class="mv-h">The evidence, dated</h3><div class="mv-ev">'
+        + meta.evidence.map((e) => '<div class="mv-evrow"><div class="mv-evdate">'
+          + mvEsc(e.date || "") + "</div><p>" + mvInline(e.title)
+          + (e.kind ? '<span class="mv-evkind">' + mvEsc(e.kind) + "</span>" : "")
+          + "</p></div>").join("") + "</div>";
+    } else if (meta && !a.choice && !a.cannot) {
+      const range = mvDateRange(meta);
+      h += '<p class="mv-basis">This stands on '
+        + (meta.records ? meta.records + (meta.records === 1 ? " record" : " records") : "our records")
+        + (range ? ", " + mvEsc(range) : "") + ".</p>";
+    }
+    if (a.cannot) {
+      h += '<p class="mv-cannot"><span class="mv-kick">What we cannot prove</span>'
+        + mvInline(a.cannot) + "</p>";
+    }
+    return h;
+  }
+  function mvMoneyHtml(c) {
+    // Honest empty: retail is the answer's own price, the cost cells
+    // ask, and profit stays a dash until the client types a real
+    // number. An invented cost would look richer and be worth less.
+    const cell = (fn) => c.options.map(fn).join("");
+    return '<div class="mv-kick">Your numbers, not ours</div><h3 class="mv-h">What each one has to do</h3>'
+      + '<div class="mv-tablewrap"><table class="mv-table"><thead><tr><th></th>'
+      + cell((o) => "<th>" + mvEsc(o.name) + "</th>") + "</tr></thead><tbody>"
+      + "<tr><td>Retail</td>" + cell((o) => o.price != null
+          ? "<td><b>" + mvEsc(mvMoney(o.price)) + "</b></td>" : '<td class="mv-dash">-</td>') + "</tr>"
+      + "<tr><td>Landed cost</td>" + cell((o, i) => o.price != null
+          ? '<td><input class="mv-cost" type="text" inputmode="decimal" placeholder="Add yours"'
+            + ' aria-label="Your landed cost" data-mv-cost="' + i + '" data-mv-retail="' + o.price + '"></td>'
+          : '<td class="mv-dash">-</td>') + "</tr>"
+      + "<tr><td>Profit per unit</td>" + cell((o, i) => '<td class="mv-dash" data-mv-profit="' + i + '">-</td>') + "</tr>"
+      + "<tr><td>Margin</td>" + cell((o, i) => '<td class="mv-dash" data-mv-margin="' + i + '">-</td>') + "</tr>"
+      + "</tbody></table></div>"
+      + '<div class="mv-moneynote"><b>We do not hold your costs yet, so we will not guess them.</b> '
+      + "Add your landed cost and this table becomes yours."
+      + '<span class="mv-unsaved">Figured here, not saved yet.</span></div>';
+  }
+  function mvCardHtml(a, proseHtml) {
+    const meta = a.meta;
+    const hasEvidence = !!(a.choice || a.cannot || meta);
+    const hasMoney = !!(a.choice && a.choice.options.some((o) => o.price != null));
+    const chips = [];
+    if (meta && meta.records) chips.push(meta.records + (meta.records === 1 ? " record" : " records"));
+    if (meta) {
+      const kinds = [];
+      for (const e of meta.evidence) if (e.kind && kinds.indexOf(e.kind) < 0) kinds.push(e.kind);
+      chips.push.apply(chips, kinds.slice(0, 2));
+      const range = mvDateRange(meta);
+      if (range) chips.push(range);
+    }
+    let h = "";
+    if (a.pre && proseHtml) h += '<div class="mv-outside">' + proseHtml(a.pre) + "</div>";
+    h += '<article class="mv-card"><div class="mv-body">'
+      + '<div class="mv-kick">Our read</div>'
+      + '<h3 class="mv-verdict">' + mvEsc(a.verdict) + "</h3>"
+      + '<p class="mv-why">' + mvInline(a.why) + "</p>";
+    if (a.flip) h += '<div class="mv-flip"><b>When this flips.</b> ' + mvInline(a.flip) + "</div>";
+    if (a.next && a.next.length) {
+      h += '<div class="mv-next"><div class="mv-kick">' + (a.next.length > 1 ? "Next steps" : "Next step")
+        + "</div><ol>" + a.next.map((n) => "<li>" + mvInline(n) + "</li>").join("") + "</ol></div>";
+    }
+    if (chips.length) h += '<div class="mv-chips">' + chips.map((c) => '<span class="mv-chip">' + mvEsc(c) + "</span>").join("") + "</div>";
+    if (hasEvidence || hasMoney) {
+      h += '<div class="mv-more">';
+      if (hasEvidence) h += '<button type="button" class="mv-solid" data-mv-toggle="evidence" aria-expanded="false">Show me the evidence</button>';
+      if (hasMoney) h += '<button type="button" data-mv-toggle="money" aria-expanded="false">Run the money</button>';
+      h += "</div>";
+    }
+    h += "</div>";
+    if (hasEvidence) h += '<section class="mv-panel" data-mv-panel="evidence" hidden>' + mvEvidenceHtml(a) + "</section>";
+    if (hasMoney) h += '<section class="mv-panel" data-mv-panel="money" hidden>' + mvMoneyHtml(a.choice) + "</section>";
+    h += "</article>";
+    if (a.post && proseHtml) h += '<div class="mv-outside">' + proseHtml(a.post) + "</div>";
+    return h;
+  }
+  function mvPlainText(a) {
+    // What Copy hands over: the whole answer, readable, no markers,
+    // folded parts included - copying a card should not lose half it.
+    const out = [];
+    if (a.pre) out.push(a.pre, "");
+    out.push(a.verdict, "", a.why);
+    if (a.flip) out.push("", "When this flips: " + a.flip);
+    if (a.choice) {
+      out.push("", "The choice:");
+      for (const o of a.choice.options) {
+        out.push(o.letter + ": " + o.name + (o.price != null ? " - " + mvMoney(o.price) : "")
+          + (a.choice.pick === o.letter ? " (our pick)" : ""));
+        for (const b of o.bullets) out.push((b.good ? "+ " : "- ") + b.text);
+      }
+      if (a.choice.pickNote) out.push(a.choice.pickNote);
+      if (a.choice.real) out.push("The real question: " + a.choice.real);
+    }
+    if (a.meta && a.meta.evidence.length) {
+      out.push("", "The evidence:");
+      for (const e of a.meta.evidence) {
+        out.push("- " + e.title + (e.date ? " (" + e.date + ")" : "") + (e.kind ? " - " + e.kind : ""));
+      }
+    }
+    if (a.cannot) out.push("", "What we cannot prove: " + a.cannot);
+    if (a.next && a.next.length) {
+      out.push("", a.next.length > 1 ? "Next steps:" : "Next step:");
+      a.next.forEach((n, i) => out.push((i + 1) + ". " + n));
+    }
+    if (a.post) out.push("", a.post);
+    return out.join("\n").replace(/\*\*/g, "").trim();
+  }
+  function bindMauveCard(root) {
+    // Taps only. No network call, nothing saved: the panels were
+    // already in the answer, and a typed cost lives in this card.
+    const card = root.querySelector(".mv-card");
+    if (!card) return;
+    const labels = { evidence: ["Show me the evidence", "Hide the evidence"],
+                     money: ["Run the money", "Hide the money"] };
+    card.querySelectorAll("[data-mv-toggle]").forEach((btn) => {
+      btn.onclick = () => {
+        const key = btn.getAttribute("data-mv-toggle");
+        const panel = card.querySelector('[data-mv-panel="' + key + '"]');
+        if (!panel) return;
+        panel.hidden = !panel.hidden;
+        btn.setAttribute("aria-expanded", panel.hidden ? "false" : "true");
+        btn.textContent = labels[key][panel.hidden ? 0 : 1];
+      };
+    });
+    card.querySelectorAll("[data-mv-cost]").forEach((inp) => {
+      inp.oninput = () => {
+        const i = inp.getAttribute("data-mv-cost");
+        const raw = inp.value.replace(/[$,\s]/g, "");
+        const math = raw === "" ? null
+          : mvMoneyMath(Number(inp.getAttribute("data-mv-retail")), Number(raw));
+        const p = card.querySelector('[data-mv-profit="' + i + '"]');
+        const g = card.querySelector('[data-mv-margin="' + i + '"]');
+        if (p) { p.textContent = math ? mvMoney(math.profit) : "-"; p.classList.toggle("mv-dash", !math); }
+        if (g) { g.textContent = math ? math.margin + "%" : "-"; g.classList.toggle("mv-dash", !math); }
+      };
+    });
+  }
+  // mauve-presentation-end
   function renderBot(el, text, opts) {
     opts = opts || {};
     loadDoorNames();
@@ -2569,12 +2982,27 @@
       const ds = /specimen=([0-9a-f-]{36})/i.exec(dkm[1]);
       if (dg) { deskRef = { genreId: dg[1], specimenId: ds ? ds[1] : null }; displayText = displayText.replace(dkm[0], "").trim(); }
     }
-    let html = cardHtml + mdHtml(boldLead(displayText));
+    // Answer presentation (Dec 11, 2026): a labelled advice answer
+    // renders as the verdict card, evidence and money folded. This
+    // is the one rendering path, so a fresh answer, a mailbox
+    // delivery and a restored history answer all read the same. A
+    // labelling miss is not an error state: markers stripped, the
+    // plain answer below stands exactly as before. displayText
+    // becomes the clean readable text either way, so Copy and the
+    // long-press menu never hand a client a marker.
+    let mauveCard = null;
+    if (/\[\[\/?mauve\b/i.test(displayText)) {
+      mauveCard = parseMauveAnswer(displayText);
+      displayText = mauveCard ? mvPlainText(mauveCard) : mvStripMarkers(displayText);
+    }
+    el.classList.toggle("mv-bubble", !!mauveCard && !cardHtml);
+    let html = cardHtml + (mauveCard ? mvCardHtml(mauveCard, mdHtml) : mdHtml(boldLead(displayText)));
     const m = displayText.match(/https:\/\/drive\.google\.com\/file\/d\/[A-Za-z0-9_-]+[^\s<]*/);
     if (m) {
       html += '<a class="vidbtn" href="' + m[0] + '" target="_blank" rel="noopener">\u25B6 Watch the video</a>';
     }
     el.innerHTML = html;
+    if (mauveCard) bindMauveCard(el);
     el._ansNodes = el.childNodes.length;
     if (leadSpec) {
       const b = document.createElement("button");
@@ -3664,6 +4092,7 @@ async function buildReportPdf(PDFLib, rawText, subtitle) {
     // count of bold marks, a table row still being written. What
     // renders is always up to the last safe point.
     let s = String(t || "");
+    s = mvStreamStrip(s); // labels and the meta line never stream raw
     s = s.replace(/\[\[[\s\S]*?\]\]/g, "");
     const open = s.indexOf("[[");
     if (open >= 0) s = s.slice(0, open);
