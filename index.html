@@ -2035,6 +2035,54 @@
   let mailboxBusy = false;
   const inFlight = new Set();
   const streamLive = new Map(); // request_id -> last stream byte time (v190)
+  // App update path (Dec 11, 2026, the raw-marker morning): an open
+  // phone tab is old code until it reloads, and nobody should have
+  // to know that. No fetch before a send, ever - the server
+  // piggybacks latest_build on the stream meta and every JSON body,
+  // and returning to the tab checks version.json once. An idle
+  // empty tab reloads itself silently; a tab with a thread, unsent
+  // words or an answer in flight only gets a thin banner, because
+  // an update never blows away a conversation. One auto-reload per
+  // build per session, so a stale cache can never loop.
+  const APP_BUILD = "20261211-2";
+  function mvBuildNewer(latest) {
+    const parts = (x) => String(x || "").split(/[^0-9]+/).filter(Boolean).map(Number);
+    const a = parts(latest), b = parts(APP_BUILD);
+    if (!a.length) return false;
+    for (let i = 0; i < Math.max(a.length, b.length); i++) {
+      if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0);
+    }
+    return false;
+  }
+  function mvUpdateBanner() {
+    if (document.getElementById("mvUpdateBanner")) return;
+    const b = document.createElement("button");
+    b.id = "mvUpdateBanner"; b.type = "button";
+    b.textContent = "New Mauve update ready - Tap to refresh";
+    b.style.cssText = "position:fixed;top:0;left:0;right:0;z-index:9999;border:0;"
+      + "padding:10px 14px;background:#915F6D;color:#fff;font:600 14px/1.3 inherit;cursor:pointer";
+    b.onclick = () => location.reload();
+    document.body.appendChild(b);
+  }
+  function mvCheckBuild(latest) {
+    if (!mvBuildNewer(latest)) return;
+    const inp = $("chatInput");
+    const idle = chatHistory.length === 0 && !(inp && inp.value.trim())
+      && inFlight.size === 0 && !activeSendId && !pendingAtt && loadPending().length === 0;
+    let tried = "";
+    try { tried = sessionStorage.getItem("mauve_reloaded_for") || ""; } catch (e) {}
+    if (idle && tried !== String(latest)) {
+      try { sessionStorage.setItem("mauve_reloaded_for", String(latest)); } catch (e) {}
+      location.reload();
+    } else mvUpdateBanner();
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "visible") return;
+    fetch("./version.json?t=" + Date.now(), { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((v) => { if (v) mvCheckBuild(v.build); })
+      .catch(() => {});
+  });
   async function checkMailbox() {
     const pend = loadPending();
     if (!pend.length) { syncPendingPoller(); return; }
@@ -2455,10 +2503,16 @@
     // Every marker out, meta line and all - the plain fallback and
     // the copy button both read through this.
     let s = String(t == null ? "" : t);
-    s = s.replace(/^[ \t]*\[\[mauve-meta:.*$/gim, "");
-    s = s.replace(/\[\[mauve-meta:[\s\S]*$/, "");
-    s = s.replace(/^[ \t]*\[\[\/?mauve(?:-[a-z-]+)?\]\][ \t]*$/gim, "");
-    s = s.replace(/\[\[\/?mauve(?:-[a-z-]+)?\]\]/gi, "");
+    // Dec 11, 2026: non-standard spellings too - underscore, spaces,
+    // a colon form (its words are kept), colon-less or multiline
+    // meta, an orphan marker with no close. Nothing mauve-shaped
+    // leaves this function.
+    s = s.replace(/\[\[\s*mauve[-_]meta\b[\s\S]*?\]\][ \t]*\n?/gi, "");
+    s = s.replace(/\[\[\s*mauve[-_]meta\b[\s\S]*$/i, "");
+    s = s.replace(/\[\[\s*\/?\s*mauve(?:[-_][a-z-]+)?\s*:\s*([^\]]*)\]\]/gi, "$1");
+    s = s.replace(/^[ \t]*\[\[\s*\/?\s*mauve(?:[-_][a-z-]+)?\s*\]\][ \t]*$/gim, "");
+    s = s.replace(/\[\[\s*\/?\s*mauve[^\]]*\]\]/gi, "");
+    s = s.replace(/\[\[\s*\/?\s*mauve[^\n]*$/gim, "");
     return s.replace(/\n{3,}/g, "\n\n").trim();
   }
   function mvStreamStrip(t) {
@@ -2467,10 +2521,10 @@
     // Complete labels come out; a half-written marker at the end of
     // the buffer is caught by streamSafeText's unclosed-[[ holdback.
     let s = String(t == null ? "" : t);
-    const meta = s.search(/\[\[mauve-meta:/i);
+    const meta = s.search(/\[\[\s*mauve[-_]meta\b/i);
     if (meta >= 0) s = s.slice(0, meta);
-    return s.replace(/^[ \t]*\[\[\/?mauve(?:-[a-z-]+)?\]\][ \t]*\n?/gim, "")
-            .replace(/\[\[\/?mauve(?:-[a-z-]+)?\]\]/gi, "");
+    return s.replace(/^[ \t]*\[\[\s*\/?\s*mauve(?:[-_][a-z-]+)?\s*\]\][ \t]*\n?/gim, "")
+            .replace(/\[\[\s*\/?\s*mauve[^\]]*\]\]/gi, "");
   }
   function mvCleanMeta(m) {
     if (!m || typeof m !== "object" || Array.isArray(m)) return null;
@@ -2502,9 +2556,14 @@
     if (!m) return { name: String(name).trim(), price: null };
     const price = Number(m[1].replace(/,/g, ""));
     if (!isFinite(price) || price <= 0) return { name: String(name).trim(), price: null };
-    // "The charm - $45" reads as a name and a price, not twice.
-    const cleaned = String(name).replace(/\s*[-:]\s*\$\s?[\d,]+(?:\.\d{1,2})?\s*$/, "")
+    // "The charm - $45" and "$45 charm" both read as a name and a
+    // price, not twice (the Dec 11 hoodie answer named them the
+    // second way, and the card said $45 twice).
+    const lead = /^\$\s?[\d,]+(?:\.\d{1,2})?\s+/.test(String(name).trim());
+    let cleaned = String(name).trim().replace(/^\$\s?[\d,]+(?:\.\d{1,2})?\s+/, "")
+      .replace(/\s*[-:]\s*\$\s?[\d,]+(?:\.\d{1,2})?\s*$/, "")
       .replace(/\s*\(\$\s?[\d,]+(?:\.\d{1,2})?\)\s*$/, "").trim();
+    if (lead && cleaned) cleaned = cleaned[0].toUpperCase() + cleaned.slice(1);
     return { name: cleaned || String(name).trim(), price: price };
   }
   function mvParseChoice(lines) {
@@ -2520,7 +2579,7 @@
         if (!p.name) return null;
         cur = { letter: m[1], name: p.name, price: p.price, bullets: [] };
         options.push(cur);
-      } else if ((m = /^Pick\s*:\s*([AB])\s*(?:[-:]\s*(.*))?$/i.exec(ln))) {
+      } else if ((m = /^Pick\s*:\s*([AB])\.?\s*(?:[-:]\s*(.*))?$/i.exec(ln))) {
         if (pick) return null;
         pick = m[1].toUpperCase();
         pickNote = (m[2] || "").trim() || null;
@@ -2547,7 +2606,7 @@
     const mm = s.match(/^[ \t]*\[\[mauve-meta:[ \t]*(\{.*\})[ \t]*\]\][ \t]*$/m);
     if (mm) { try { meta = mvCleanMeta(JSON.parse(mm[1])); } catch (e) { meta = null; } }
     s = s.replace(/^[ \t]*\[\[mauve-meta:.*$/gim, "").replace(/\[\[mauve-meta:[\s\S]*$/, "");
-    if (!/\[\[\/?mauve\b/i.test(s)) return null;
+    if (!/\[\[\s*\/?\s*mauve(?:\b|[-_])/i.test(s)) return null;
     const blocks = {}, pre = [], post = [];
     let cur = null, ended = false, seen = false;
     for (const ln of s.split("\n")) {
@@ -2561,7 +2620,7 @@
         cur = key;
         continue;
       }
-      if (/\[\[\/?mauve\b/i.test(ln)) return null; // unknown or inline marker
+      if (/\[\[\s*\/?\s*mauve(?:\b|[-_])/i.test(ln)) return null; // unknown or inline marker
       if (cur) blocks[cur].push(ln);
       else if (ended) post.push(ln);
       else pre.push(ln);
@@ -2575,14 +2634,19 @@
     // that, the labels were not really followed, and the plain
     // answer reads better than a card pretending otherwise.
     if (!verdict || verdict.length > 280 || !why || why.length > 1600) return null;
-    let choice = null;
-    if (blocks.choice) { choice = mvParseChoice(blocks.choice); if (!choice) return null; }
+    let choice = null, choiceText = null;
+    if (blocks.choice) {
+      choice = mvParseChoice(blocks.choice);
+      // A choice in no known shape loses the side-by-side, never the
+      // card and never its words: the lines ride as plain text.
+      if (!choice) choiceText = blocks.choice.join("\n").trim() || null;
+    }
     const next = blocks.next
       ? blocks.next.map((l) => l.trim().replace(/^(?:[-*•]|\d+[.)])\s+/, "")).filter(Boolean) : null;
     if (blocks.next && !next.length) return null;
     const cannot = flat("cannot");
     return {
-      verdict: verdict, why: why, flip: flat("flip"), choice: choice,
+      verdict: verdict, why: why, flip: flat("flip"), choice: choice, choiceText: choiceText,
       next: next,
       cannot: cannot ? cannot.replace(/^what we cannot prove\s*[:.]\s*/i, "") : null,
       meta: meta,
@@ -2685,6 +2749,9 @@
       + '<h3 class="mv-verdict">' + mvEsc(a.verdict) + "</h3>"
       + '<p class="mv-why">' + mvInline(a.why) + "</p>";
     if (a.flip) h += '<div class="mv-flip"><b>When this flips.</b> ' + mvInline(a.flip) + "</div>";
+    if (a.choiceText) h += '<div class="mv-next"><div class="mv-kick">The choice</div>'
+      + (proseHtml ? proseHtml(a.choiceText)
+         : "<p>" + mvEsc(a.choiceText).replace(/\n/g, "<br>") + "</p>") + "</div>";
     if (a.next && a.next.length) {
       h += '<div class="mv-next"><div class="mv-kick">' + (a.next.length > 1 ? "Next steps" : "Next step")
         + "</div><ol>" + a.next.map((n) => "<li>" + mvInline(n) + "</li>").join("") + "</ol></div>";
@@ -2720,6 +2787,7 @@
       if (a.choice.pickNote) out.push(a.choice.pickNote);
       if (a.choice.real) out.push("The real question: " + a.choice.real);
     }
+    if (a.choiceText) out.push("", "The choice:", a.choiceText);
     if (a.meta && a.meta.evidence.length) {
       out.push("", "The evidence:");
       for (const e of a.meta.evidence) {
@@ -2766,6 +2834,18 @@
   }
   // mauve-presentation-end
   function renderBot(el, text, opts) {
+    try { return renderBotInner(el, text, opts); }
+    catch (e) {
+      // Last line, Dec 11, 2026: whatever broke, the client reads
+      // clean words - every code marker out, never the raw reply.
+      const clean = mvStripMarkers(String(text == null ? "" : text)
+        .replace(/\[\[(?:report|lead-sheet|desk):[^\]]*\]\]/gi, "")
+        .replace(/\[\[export-report\]\]/gi, ""));
+      el.innerHTML = mdHtml(clean);
+      el._ansText = clean;
+    }
+  }
+  function renderBotInner(el, text, opts) {
     opts = opts || {};
     loadDoorNames();
     if (false) { /* retired Nov 28, 2026: PDF-first swap - answers render inline now, PDF via the Save as PDF button */
@@ -2991,10 +3071,16 @@
     // becomes the clean readable text either way, so Copy and the
     // long-press menu never hand a client a marker.
     let mauveCard = null;
-    if (/\[\[\/?mauve\b/i.test(displayText)) {
+    if (/\[\[\s*\/?\s*mauve(?:\b|[-_])/i.test(displayText)) {
       mauveCard = parseMauveAnswer(displayText);
       displayText = mauveCard ? mvPlainText(mauveCard) : mvStripMarkers(displayText);
     }
+    // What a PDF exports: the whole answer with every code marker
+    // out. Not displayText - a report's door card was lifted out of
+    // that for the screen, and the PDF is the report.
+    const pdfText = mvStripMarkers(rawText
+      .replace(/\[\[(?:lead-sheet|desk):[^\]]*\]\]/gi, ""));
+    el._fullText = pdfText;
     el.classList.toggle("mv-bubble", !!mauveCard && !cardHtml);
     let html = cardHtml + (mauveCard ? mvCardHtml(mauveCard, mdHtml) : mdHtml(boldLead(displayText)));
     const m = displayText.match(/https:\/\/drive\.google\.com\/file\/d\/[A-Za-z0-9_-]+[^\s<]*/);
@@ -3050,10 +3136,10 @@
       const rb = document.createElement("button");
       rb.className = "pdfbtn"; rb.textContent = "Save as PDF";
       rb.title = "Builds the PDF of this report and files a copy in your vault";
-      rb.onclick = () => exportPdf(rawText, rb);
+      rb.onclick = () => exportPdf(pdfText, rb);
       el.appendChild(document.createElement("br"));
       el.appendChild(rb);
-      lastReport = { text: rawText, name: reportSpec.name, btn: rb, el: el };
+      lastReport = { text: pdfText, name: reportSpec.name, btn: rb, el: el };
     }
     el._ansText = displayText;
     el._ansActions = !opts.noCopy;
@@ -4224,6 +4310,7 @@ async function buildReportPdf(PDFLib, rawText, subtitle) {
         seenSeq.add(key);
       }
       if (type === "meta") {
+        if (d.latest_build) mvCheckBuild(d.latest_build);
         if (d.request_id && d.request_id !== requestId) {
           streamError = { message: "Concierge stream answered a different request." };
         }
@@ -4375,6 +4462,11 @@ async function buildReportPdf(PDFLib, rawText, subtitle) {
     }
     const body = intakeBody || { message: text || "I attached a file - take a look and tell me what you see that matters.", history: hist, request_id: requestId };
     if (att && !intakeBody) body.attachment = { mime_type: att.mime, data: att.data, name: att.name };
+    // v216: this tab knows the card wire format. One stamp here
+    // covers the chat invoke, the stream body copied from it, and
+    // every intake action; a tab without it gets plain prose.
+    body.presentation = 1;
+    body.app_build = APP_BUILD;
     inFlight.add(requestId);
     // A re-ask supersedes any still-waiting copy of the same question.
     // base = the thread length at send time: checkMailbox only counts
@@ -4417,6 +4509,7 @@ async function buildReportPdf(PDFLib, rawText, subtitle) {
       }
     } else if (data && data.error) { reply = data.error; delivered = true; }
     else { reply = (data && data.reply) || "Empty answer."; delivered = true; }
+    if (data && data.latest_build) mvCheckBuild(data.latest_build);
     if (data && data.intake_id) pendingIntake = data.intake_id;
     if (intakeBody && intakeBody.action === "intake_approve" && delivered && data && !data.error) pendingIntake = null;
     if (settledPending.has(requestId)) {
