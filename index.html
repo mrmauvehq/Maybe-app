@@ -109,6 +109,32 @@
   .dc-slim { grid-template-columns:1fr 1fr; }
   .dc-slim .dc-wide { grid-column:1 / -1; }
   @media (max-width:380px) { .dc-taps { grid-template-columns:1fr; } }
+  /* Structured card (v224, Dec 12, 2026): Gemini's layout in
+     the app's own colours - eyebrow, serif name, status pill,
+     label-value sections, checked footer. */
+  .v224-card { border:1px solid var(--line); border-top:3px solid var(--plum); border-radius:14px; background:#fff; padding:16px 16px 12px; margin-bottom:10px; }
+  .v224-eyebrow { font-size:10px; font-weight:800; letter-spacing:.22em; text-transform:uppercase; color:var(--plum); }
+  .v224-name { font-family:Georgia,"Times New Roman",serif; font-size:27px; line-height:1.15; margin:6px 0 2px; color:var(--ink); }
+  .v224-place { font-size:11px; letter-spacing:.28em; text-transform:uppercase; color:#7a6a70; }
+  .v224-status { display:flex; flex-wrap:wrap; gap:7px; align-items:center; margin:11px 0 4px; }
+  .v224-pill { display:inline-flex; align-items:center; gap:7px; border:1px solid var(--line); border-radius:999px; padding:4px 11px; font-size:12.5px; font-weight:650; }
+  .v224-dot { width:8px; height:8px; border-radius:50%; background:#2e7d4f; flex:none; }
+  .v224-dot.closed { background:#b4552d; }
+  .v224-dot.verify { background:#c9a227; }
+  .v224-reason { background:#f3e3ea; color:var(--plum); border-radius:6px; padding:3px 8px; font-size:10px; font-weight:800; letter-spacing:.14em; text-transform:uppercase; }
+  .v224-alert { background:#14100f; color:#fff; border-radius:6px; padding:3px 8px; font-size:10px; font-weight:800; letter-spacing:.12em; text-transform:uppercase; }
+  .v224-note { font-size:13.5px; line-height:1.5; color:#4a3f44; margin-top:6px; }
+  .v224-portrait { font-family:Georgia,"Times New Roman",serif; font-style:italic; font-size:14.5px; color:#4a3f44; margin-top:7px; }
+  .v224-sec { border-top:1px solid var(--line); margin-top:13px; padding-top:10px; }
+  .v224-seclab { font-size:10.5px; font-weight:800; letter-spacing:.2em; text-transform:uppercase; color:var(--ink); margin-bottom:7px; }
+  .v224-row { display:flex; gap:12px; padding:3px 0; font-size:13.5px; line-height:1.45; }
+  .v224-row > span { flex:none; width:86px; color:#7a6a70; }
+  .v224-row > div { min-width:0; }
+  .v224-doorline { font-size:13.5px; line-height:1.5; padding:2px 0; }
+  .v224-count { font-size:13.5px; font-weight:650; padding:2px 0 4px; }
+  .v224-foot { border-top:1px solid var(--line); margin-top:13px; padding-top:9px; font-size:11.5px; color:#7a6a70; display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; align-items:center; }
+  .v224-actions { display:flex; gap:6px; }
+  .v224-actions a { border:1px solid var(--line); border-radius:7px; padding:3px 10px; font-size:11.5px; color:var(--plum); text-decoration:none; font-weight:650; }
   /* Answer presentation (Dec 11, 2026, Jay approved): verdict,
      why and when it flips first; evidence and money only on tap.
      Code renders the labelled pieces the model writes - the model
@@ -2154,7 +2180,7 @@
   // words or an answer in flight only gets a thin banner, because
   // an update never blows away a conversation. One auto-reload per
   // build per session, so a stale cache can never loop.
-  const APP_BUILD = "20261212-1";
+  const APP_BUILD = "20261212-2";
   function mvBuildNewer(latest) {
     const parts = (x) => String(x || "").split(/[^0-9]+/).filter(Boolean).map(Number);
     const a = parts(latest), b = parts(APP_BUILD);
@@ -3028,7 +3054,7 @@
     // strip-shaped line at a line boundary wins: the code card
     // is appended last in the text, and any system flag line
     // still lands after it, outside the card block.
-    const stripRe = /\*\*([^*]+)\*\* \u00b7 Status: ([^\u00b7\n]+?)(?: \u00b7 Alert: (Counterparty warning))?(?: \u00b7 Checked: ([^\u00b7\n]+))?\n/g;
+    const stripRe = /\*\*([^*]+)\*\* \u00b7 Status: ([^\u00b7\n]+?)(?: \u00b7 Reason: ([^\u00b7\n]+?))?(?: \u00b7 Alert: (Counterparty warning))?(?: \u00b7 Checked: ([^\u00b7\n]+))?\n/g;
     let cm = null;
     for (let sm; (sm = stripRe.exec(displayText)) !== null;) {
       if (sm.index === 0 || displayText[sm.index - 1] === "\n") cm = sm;
@@ -3043,6 +3069,47 @@
       // strip-only answer (everything before v134, and every
       // answer already in history) renders exactly as before.
       const SEC = /^(Doors|Entity|Departments|Price band|Sale snapshot|Lanes|Contact|Financials|Payment): (.*)$/;
+      // v224: the structured card, detected by its own shape -
+      // an ALL-CAPS section head (VISIT / THE STORE / CONTACT /
+      // DOORS), a Place: or Status note: lede line, or the
+      // checked footer - none of which the nine locked sections
+      // ever produce. Parsed here into a structure and rendered
+      // below where the text helpers live; a shape that does
+      // not hold falls through to the section lift untouched,
+      // so every card already in history renders as before.
+      let v224 = null;
+      {
+        const heads224 = ["VISIT", "THE STORE", "CONTACT", "DOORS"];
+        const footRe224 = /^Checked [A-Z][a-z]+ \d{1,2}, \d{4} - Checked online against the store's own pages$/;
+        const lines224 = rest.split("\n");
+        const looks224 = lines224.slice(0, 20).some((l) => heads224.includes(l) || footRe224.test(l)
+          || l.startsWith("Place: ") || l.startsWith("Status note: "));
+        if (looks224) {
+          const parsed224 = { place: "", note: "", lede: [], sections: [], footer: "" };
+          let cur224 = null, consumed224 = 0;
+          for (let i = 0; i < lines224.length; i++) {
+            const l = lines224[i];
+            if (l === "") {
+              const nx = lines224[i + 1] || "";
+              if (heads224.includes(nx) || footRe224.test(nx)) { consumed224 = i + 1; continue; }
+              break;
+            }
+            if (footRe224.test(l)) { parsed224.footer = l; consumed224 = i + 1; break; }
+            if (heads224.includes(l)) { cur224 = { head: l, rows: [] }; parsed224.sections.push(cur224); consumed224 = i + 1; continue; }
+            if (!cur224) {
+              if (l.startsWith("Place: ")) parsed224.place = l.slice(7);
+              else if (l.startsWith("Status note: ")) parsed224.note = l.slice(13);
+              else parsed224.lede.push(l);
+              consumed224 = i + 1; continue;
+            }
+            cur224.rows.push(l); consumed224 = i + 1;
+          }
+          if (parsed224.sections.length || parsed224.footer) {
+            v224 = parsed224;
+            rest = lines224.slice(consumed224).join("\n");
+          }
+        }
+      }
       const secs = [];
       while (true) {
         const nl = rest.indexOf("\n");
@@ -3067,8 +3134,9 @@
       displayText = [beforeCard, rest.replace(/^\n+/, "")].filter((x) => x !== "").join("\n\n");
       cardHtml = '<div class="doorcard"><span class="dc-name">' + escH(cm[1]) + '</span>'
         + '<span class="dc-tag">Status: ' + escH(cm[2].trim()) + '</span>'
-        + (cm[3] ? '<span class="dc-tag dc-alert">Alert: ' + escH(cm[3]) + '</span>' : '')
-        + (cm[4] ? '<span class="dc-tag">Checked: ' + escH(cm[4].trim()) + '</span>' : '')
+        + (cm[3] ? '<span class="dc-tag">' + escH(cm[3].trim()) + '</span>' : '')
+        + (cm[4] ? '<span class="dc-tag dc-alert">Alert: ' + escH(cm[4]) + '</span>' : '')
+        + (cm[5] ? '<span class="dc-tag">Checked: ' + escH(cm[5].trim()) + '</span>' : '')
         + '</div>';
       // v200: the organized card (Jay's approved mock, Dec 10,
       // 2026). The card is still plain text in the nine locked
@@ -3164,7 +3232,57 @@
         flushChips(); flushTaps();
         return html;
       };
-      if (secs.length) {
+      if (v224) {
+        // v224 render: the structured layout in the app's own
+        // colours - eyebrow, serif name, place sub-line, the
+        // status pill with its reason tag, the status note,
+        // the portrait line, label-value sections, and the
+        // checked footer with Website / Map actions where the
+        // card carries the lines they need. (No Re-Check
+        // button: the client has no endpoint for one.)
+        const isBrand224 = v224.sections.some((s) => s.head === "DOORS");
+        const dot224 = /closed/i.test(cm[2]) ? " closed" : /being checked/i.test(cm[2]) ? " verify" : "";
+        let site224 = "", addr224 = "";
+        for (const s224 of v224.sections) for (const r224 of s224.rows) {
+          if (r224.startsWith("Site: ")) site224 = r224.slice(6);
+          if (r224.startsWith("Address: ")) addr224 = r224.slice(9);
+        }
+        let h224 = '<div class="v224-card">'
+          + '<div class="v224-eyebrow">' + escH((isBrand224 ? "DOORS \u00b7 " : "DOOR RECORD \u00b7 ") + cm[1].toUpperCase()) + '</div>'
+          + '<div class="v224-name">' + escH(cm[1]) + '</div>'
+          + (v224.place ? '<div class="v224-place">' + escH(v224.place.toUpperCase()) + '</div>' : '')
+          + '<div class="v224-status"><span class="v224-pill"><span class="v224-dot' + dot224 + '"></span>' + escH(cm[2].trim()) + '</span>'
+          + (cm[3] ? '<span class="v224-reason">' + escH(cm[3].trim().toUpperCase()) + '</span>' : '')
+          + (cm[4] ? '<span class="v224-alert">Counterparty warning</span>' : '')
+          + '</div>'
+          + (v224.note ? '<div class="v224-note">' + dcTxt(v224.note) + '</div>' : '')
+          + v224.lede.map((l) => '<div class="v224-portrait">' + dcTxt(l) + '</div>').join("");
+        for (const s224 of v224.sections) {
+          h224 += '<div class="v224-sec"><div class="v224-seclab">' + escH(s224.head) + '</div>';
+          if (s224.head === "DOORS") {
+            s224.rows.forEach((r224, ri224) => {
+              h224 += '<div class="' + (ri224 === 0 ? "v224-count" : "v224-doorline") + '">' + dcTxt(r224) + '</div>';
+            });
+          } else {
+            for (const r224 of s224.rows) {
+              const ci224 = r224.indexOf(": ");
+              h224 += ci224 > 0
+                ? '<div class="v224-row"><span>' + escH(r224.slice(0, ci224)) + '</span><div>' + dcTxt(r224.slice(ci224 + 2)) + '</div></div>'
+                : '<div class="v224-doorline">' + dcTxt(r224) + '</div>';
+            }
+          }
+          h224 += '</div>';
+        }
+        if (v224.footer) {
+          h224 += '<div class="v224-foot"><span>&#10003; ' + escH(v224.footer) + '</span>';
+          const acts224 = [];
+          if (site224) acts224.push('<a href="' + escH(site224) + '" target="_blank" rel="noopener">Website</a>');
+          if (addr224) acts224.push('<a href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(addr224) + '" target="_blank" rel="noopener">Map</a>');
+          if (acts224.length) h224 += '<span class="v224-actions">' + acts224.join("") + '</span>';
+          h224 += '</div>';
+        }
+        cardHtml = h224 + '</div>';
+      } else if (secs.length) {
         // v200: a slim card (it ends by asking for the full
         // record) lays its essentials out as quick boxes - doors,
         // lanes and contact wide, price and the rest two across.
