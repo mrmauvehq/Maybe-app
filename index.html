@@ -2154,7 +2154,7 @@
   // words or an answer in flight only gets a thin banner, because
   // an update never blows away a conversation. One auto-reload per
   // build per session, so a stale cache can never loop.
-  const APP_BUILD = "20261211-5";
+  const APP_BUILD = "20261212-1";
   function mvBuildNewer(latest) {
     const parts = (x) => String(x || "").split(/[^0-9]+/).filter(Boolean).map(Number);
     const a = parts(latest), b = parts(APP_BUILD);
@@ -3020,10 +3020,24 @@
     // the answer. Answers already in the chat history carry the
     // same line, so they pick the strip up too.
     let cardHtml = "";
-    const cm = displayText.match(/^\*\*([^*]+)\*\* \u00b7 Status: ([^\u00b7\n]+?)(?: \u00b7 Alert: (Counterparty warning))?(?: \u00b7 Checked: ([^\u00b7\n]+))?\n/);
+    let cardBlockText = "";
+    // v222: the card rides AFTER the prose now (answer first,
+    // card as evidence), so the lift finds the strip line
+    // wherever it sits - at the head (every answer already in
+    // history) or after the prose (new answers). The LAST
+    // strip-shaped line at a line boundary wins: the code card
+    // is appended last in the text, and any system flag line
+    // still lands after it, outside the card block.
+    const stripRe = /\*\*([^*]+)\*\* \u00b7 Status: ([^\u00b7\n]+?)(?: \u00b7 Alert: (Counterparty warning))?(?: \u00b7 Checked: ([^\u00b7\n]+))?\n/g;
+    let cm = null;
+    for (let sm; (sm = stripRe.exec(displayText)) !== null;) {
+      if (sm.index === 0 || displayText[sm.index - 1] === "\n") cm = sm;
+    }
     if (cm) {
       const escH = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
-      let rest = displayText.slice(cm[0].length);
+      const cardStart = cm.index;
+      const beforeCard = displayText.slice(0, cm.index).replace(/\s+$/, "");
+      let rest = displayText.slice(cm.index + cm[0].length);
       // v134: the function's card may carry the locked section
       // lines under the strip. Lift them into tinted blocks; a
       // strip-only answer (everything before v134, and every
@@ -3049,7 +3063,8 @@
         if (nl === -1) { rest = ""; break; }
         rest = rest.slice(nl + 1);
       }
-      displayText = rest.replace(/^\n+/, "");
+      cardBlockText = displayText.slice(cardStart, displayText.length - rest.length);
+      displayText = [beforeCard, rest.replace(/^\n+/, "")].filter((x) => x !== "").join("\n\n");
       cardHtml = '<div class="doorcard"><span class="dc-name">' + escH(cm[1]) + '</span>'
         + '<span class="dc-tag">Status: ' + escH(cm[2].trim()) + '</span>'
         + (cm[3] ? '<span class="dc-tag dc-alert">Alert: ' + escH(cm[3]) + '</span>' : '')
@@ -3161,7 +3176,13 @@
     }
     let leadSpec = null;
     const lm = rawText.match(/\[\[lead-sheet:\s*([^\]]+?)\s*\]\]/i);
-    if (lm) { leadSpec = parseLeadSpec(lm[1]); if (leadSpec) displayText = rawText.replace(lm[0], "").trim(); }
+    if (lm) { leadSpec = parseLeadSpec(lm[1]); if (leadSpec) {
+      displayText = rawText.replace(lm[0], "").trim();
+      // v222: the reset restores the raw text; take the lifted
+      // card block back out of it, so the card renders once -
+      // as the card, under the prose - never twice.
+      if (cardBlockText) displayText = displayText.replace(cardBlockText, "").replace(/\n{3,}/g, "\n\n").trim();
+    } }
     // Creative Desk pointer (Dec 7, 2026): a [[desk: genre=...;
     // specimen=...]] marker (Concierge v141 - the answer pointed
     // at a campaign whose rollout and playbook live on the desk)
@@ -3194,7 +3215,7 @@
       .replace(/\[\[(?:lead-sheet|desk):[^\]]*\]\]/gi, ""));
     el._fullText = pdfText;
     el.classList.toggle("mv-bubble", !!mauveCard && !cardHtml);
-    let html = cardHtml + (mauveCard ? mvCardHtml(mauveCard, mdHtml) : mdHtml(boldLead(displayText)));
+    let html = (mauveCard ? mvCardHtml(mauveCard, mdHtml) : mdHtml(boldLead(displayText))) + cardHtml;
     const m = displayText.match(/https:\/\/drive\.google\.com\/file\/d\/[A-Za-z0-9_-]+[^\s<]*/);
     if (m) {
       html += '<a class="vidbtn" href="' + m[0] + '" target="_blank" rel="noopener">\u25B6 Watch the video</a>';
@@ -4397,6 +4418,7 @@ async function buildReportPdf(PDFLib, rawText, subtitle) {
     // skipped, because the first sentence is not final until it
     // ends. Provisional text is never saved to the thread.
     let text = "", statusText = "", noteText = "";
+    let cardBuf = ""; // v222: the streamed card, rendered under the prose
     let finalData = null, streamError = null, settled = false;
     let renderTimer = null, watchdog = null;
     const seenSeq = new Set();
@@ -4408,7 +4430,10 @@ async function buildReportPdf(PDFLib, rawText, subtitle) {
       // the short log - never yank someone who scrolled up to re-read.
       const nearBottom = !log
         || (log.scrollHeight - log.scrollTop - log.clientHeight < 90);
-      const safe = streamSafeText(text);
+      const shownText = cardBuf
+        ? (text ? text.replace(/\s+$/, "") + "\n\n" + cardBuf : cardBuf)
+        : text;
+      const safe = streamSafeText(shownText);
       let html = safe.trim() ? mdHtml(safe) : "";
       if (statusText) html += '<div class="stream-status">' + escT(statusText) + "</div>";
       if (noteText) html += '<div class="stream-note">' + escT(noteText) + "</div>";
@@ -4449,15 +4474,13 @@ async function buildReportPdf(PDFLib, rawText, subtitle) {
         statusText = streamSafeText(d.text || d.label || "").trim();
         scheduleRender();
       } else if (type === "card") {
-        // The code-built card, sent as soon as code has it, before
-        // the model speaks - the biggest perceived-latency win on a
-        // door answer.
-        if (d.text) {
-          if (text && !text.endsWith("\n\n")) text += "\n\n";
-          text += d.text;
-          if (!text.endsWith("\n\n")) text += "\n\n";
-          scheduleRender();
-        }
+        // v222: the card is evidence, not the headline. It is
+        // buffered as it arrives (still the moment code has it)
+        // and rendered UNDER the prose while the answer streams,
+        // matching the final order - answer first, card after.
+        // The server emits a run's card at most once; the first
+        // one wins.
+        if (d.text && !cardBuf) { cardBuf = d.text; scheduleRender(); }
       } else if (type === "delta") {
         if (d.text) { text += d.text; scheduleRender(); }
       } else if (type === "final") {
