@@ -2154,7 +2154,7 @@
   // words or an answer in flight only gets a thin banner, because
   // an update never blows away a conversation. One auto-reload per
   // build per session, so a stale cache can never loop.
-  const APP_BUILD = "20261211-4";
+  const APP_BUILD = "20261211-5";
   function mvBuildNewer(latest) {
     const parts = (x) => String(x || "").split(/[^0-9]+/).filter(Boolean).map(Number);
     const a = parts(latest), b = parts(APP_BUILD);
@@ -4357,17 +4357,34 @@ async function buildReportPdf(PDFLib, rawText, subtitle) {
       try { if (res.body && res.body.cancel) res.body.cancel(); } catch (e) {}
       return invokeOnce();
     }
+    const ctype = String(res.headers.get("Content-Type") || "").toLowerCase();
+    // v218: an immediate JSON answer - a refusal (choose_a_brand),
+    // an early error, a deterministic fast answer - is a COMPLETE
+    // answer in the response body, whatever the status line says.
+    // It is returned flagged immediate so the send tail renders it
+    // directly and never waits on the mailbox: no mailbox row is
+    // ever written for a refusal (the server cannot write one -
+    // brand_id is NOT NULL and no brand was resolved). v217 hung
+    // here: the refusal sat in this body while the tail polled a
+    // mailbox that would never hold it.
+    if (ctype.indexOf("application/json") !== -1) {
+      try {
+        const j = await res.json();
+        if (j && (j.reply || j.error || j.choose_a_brand)) return { data: j, error: null, immediate: true };
+        if (!res.ok) return { data: null, error: { message: "Concierge request failed (" + res.status + ")." } };
+        return { data: j, error: null, immediate: true };
+      } catch (e) { /* fall through to the status/stream handling below */ }
+    }
     if (!res.ok) {
       return { data: null, error: { message: "Concierge request failed (" + res.status + ")." } };
     }
-    const ctype = String(res.headers.get("Content-Type") || "").toLowerCase();
     if (ctype.indexOf("text/event-stream") === -1) {
       // The function chose not to stream this ask - an old deploy, a
       // deterministic fast answer, a cache hit, the kill switch -
       // and the body is today's data object. Branching on the
       // Content-Type, not on hope, is most of the fallback story.
       if (ctype.indexOf("application/json") !== -1) {
-        try { return { data: await res.json(), error: null }; }
+        try { return { data: await res.json(), error: null, immediate: true }; }
         catch (e) { return { data: null, error: { message: "Concierge answer did not parse." } }; }
       }
       return { data: null, error: { message: "Concierge answered in an unknown format." } };
@@ -4586,7 +4603,7 @@ async function buildReportPdf(PDFLib, rawText, subtitle) {
     // an answer that landed after this point as this entry's answer.
     const pend0 = loadPending().filter((x) => x.q !== shown);
     pend0.push({ id: requestId, q: shown, ts: Date.now(), base: hist.length }); savePending(pend0);
-    let data = null, error = null;
+    let data = null, error = null, immediate = false;
     if (!uploadFailed) {
       // v190: plain chat streams; intake, document fetch, and
       // attachments keep the invoke exactly as it was. Either way
@@ -4596,9 +4613,19 @@ async function buildReportPdf(PDFLib, rawText, subtitle) {
         ? await streamConcierge(body, wait, requestId)
         : await sb.functions.invoke("concierge", { body });
       data = r.data; error = r.error;
+      // v218: an immediate JSON answer (refusal / early error /
+      // fast answer) is complete in the body - see streamConcierge.
+      immediate = !!r.immediate;
     }
     let reply = null, delivered = false, keepPartial = false;
     if (uploadFailed) { reply = "The document didn't reach your vault - nothing was filed. Try sending it again."; delivered = true; }
+    else if (immediate) {
+      // v218: render the immediate answer now and close the entry.
+      // No mailbox check, no pending entry left for the poller -
+      // for a refusal there is no mailbox row and never will be.
+      reply = (data && (data.error || data.reply)) || (error && error.message) || "Empty answer.";
+      delivered = true;
+    }
     else if (error) {
       // The connection may have dropped while the Concierge finished -
       // check the mailbox before calling it a failure.
