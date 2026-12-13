@@ -2180,7 +2180,7 @@
   // words or an answer in flight only gets a thin banner, because
   // an update never blows away a conversation. One auto-reload per
   // build per session, so a stale cache can never loop.
-  const APP_BUILD = "20261212-2";
+  const APP_BUILD = "20261213-1";
   function mvBuildNewer(latest) {
     const parts = (x) => String(x || "").split(/[^0-9]+/).filter(Boolean).map(Number);
     const a = parts(latest), b = parts(APP_BUILD);
@@ -3026,7 +3026,16 @@
     const rawText = text.replace(/\[\[report:[^\]]*\]\]/gi, "").replace(/\[\[export-report\]\]/gi, "")
       .replace(/\n*[^\n]*\bTap\s+(\*\*)?Save as PDF(\*\*)?[^\n]*$/i, "")
       .replace(/^[ \t]*Tap[^\n]*Save as PDF[^\n]*$/gim, "").trim();
-    el._fullText = rawText;
+    // v231 (export-path inventory RELEASE ITEM): _fullText
+    // holds the stripped text from this first assignment -
+    // the same construction pdfText gets below - never the
+    // un-stripped rawText. A render that throws before the
+    // overwrite at the PDF-text step leaves this value in
+    // place, and the export trigger's fallback reads it:
+    // no marker (the footer tag included) can ride it to
+    // paper.
+    el._fullText = mvStripMarkers(rawText
+      .replace(/\[\[(?:lead-sheet|desk):[^\]]*\]\]/gi, ""));
     // Directory answers carry a hidden [[lead-sheet: ...]] marker:
     // the legacy lane form [[lead-sheet: <lane-slug>]] (Concierge
     // v100) or the filter form [[lead-sheet: country=JP;
@@ -3081,8 +3090,40 @@
       {
         const heads224 = ["VISIT", "THE STORE", "CONTACT", "DOORS"];
         const footRe224 = /^Checked [A-Z][a-z]+ \d{1,2}, \d{4} - Checked online against the store's own pages$/;
+        // v231: the footer is found by its tag first - the
+        // function appends [[mauve-footer]] to the footer
+        // line, and the tag is consumed here, never printed.
+        // Two frozen wordings remain as fallbacks for answers
+        // stored before the tag: the pre-v230 wording
+        // (footRe224, unchanged) and the v230 wording
+        // (footRe231). The list is frozen - no future wording
+        // joins it; from v231 on, every footer carries the
+        // tag. A fallback (or a stray tag) is honoured only
+        // anchored: it must sit at the card block's last
+        // line, so a phrase quoted in prose is never pulled
+        // into the card.
+        const footRe231 = /^Visit details checked [A-Z][a-z]+ \d{1,2}, \d{4} against the store's own pages$/;
+        const footTag231 = /\[\[mauve-footer\]\]\s*$/;
         const lines224 = rest.split("\n");
+        const anchored231 = (i) => {
+          let k = i + 1;
+          if (k < lines224.length && lines224[k] !== "") return false;
+          while (k < lines224.length && lines224[k] === "") k++;
+          if (k >= lines224.length) return true;
+          return !heads224.includes(lines224[k]);
+        };
+        const footLine224 = (i) => {
+          const l = lines224[i];
+          if (footTag231.test(l)) {
+            if (!anchored231(i)) return null;
+            const s = l.replace(/\s*\[\[mauve-footer\]\]\s*$/, "").trim();
+            return s === "" ? null : s;
+          }
+          if ((footRe224.test(l) || footRe231.test(l)) && anchored231(i)) return l;
+          return null;
+        };
         const looks224 = lines224.slice(0, 20).some((l) => heads224.includes(l) || footRe224.test(l)
+          || footRe231.test(l) || footTag231.test(l)
           || l.startsWith("Place: ") || l.startsWith("Status note: "));
         if (looks224) {
           const parsed224 = { place: "", note: "", lede: [], sections: [], footer: "" };
@@ -3091,10 +3132,10 @@
             const l = lines224[i];
             if (l === "") {
               const nx = lines224[i + 1] || "";
-              if (heads224.includes(nx) || footRe224.test(nx)) { consumed224 = i + 1; continue; }
+              if (heads224.includes(nx) || footLine224(i + 1) !== null) { consumed224 = i + 1; continue; }
               break;
             }
-            if (footRe224.test(l)) { parsed224.footer = l; consumed224 = i + 1; break; }
+            { const fl224 = footLine224(i); if (fl224 !== null) { parsed224.footer = fl224; consumed224 = i + 1; break; } }
             if (heads224.includes(l)) { cur224 = { head: l, rows: [] }; parsed224.sections.push(cur224); consumed224 = i + 1; continue; }
             if (!cur224) {
               if (l.startsWith("Place: ")) parsed224.place = l.slice(7);
