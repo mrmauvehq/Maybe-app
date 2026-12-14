@@ -1216,7 +1216,8 @@
     const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: APP_URL });
     if (error) {
       const m = String(error.message || "");
-      msg.textContent = /rate|too many/i.test(m)
+      const code = String((error && error.code) || "");
+      msg.textContent = (code === "over_email_send_rate_limit" || error.status === 429 || /rate|too many/i.test(m))
         ? "Please wait a few minutes before requesting another reset link."
         : "We couldn't send the reset email. Please try again in a few minutes.";
       return;
