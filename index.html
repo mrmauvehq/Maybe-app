@@ -32,6 +32,12 @@
   .mast .sub { color:#b9b3b6; margin:3px 0 0; }
   .mast button.ghost { color:#fff; border-color:rgba(255,255,255,.45); }
   #err { color:#b00020; font-size:14px; min-height:18px; margin-bottom:8px; }
+  #setPwErr, #forgotMsg { color:#b00020; font-size:14px; min-height:18px; margin-bottom:8px; }
+  #forgotMsg.ok { color:#2e6b30; }
+  #signedInAs { color:#b9b3b6; font-size:12px; margin-top:5px; text-align:right; }
+  #pwUpdatedNote, #pwOthersNote { color:#7fc97f; font-size:12px; margin-top:5px; text-align:right; }
+  .authlink { background:none; border:none; color:var(--plum); width:auto; padding:6px 4px; font-size:14px; text-decoration:underline; cursor:pointer; display:block; margin:4px auto 0; }
+  .authnote { font-size:15px; line-height:1.45; margin-bottom:12px; }
   .pill { display:inline-block; background:#fff; border:1px solid var(--plum); color:var(--plum); border-radius:999px; padding:2px 10px; font-size:12px; font-weight:600; }
   /* Dec 13, 2026 (Basis build): no nested scroll - the log grows
      with the page, so an answer gets the full screen. */
@@ -609,6 +615,43 @@
       <input id="email" type="email" autocomplete="username">
       <input id="password" type="password" placeholder="Password" autocomplete="current-password">
       <button id="signIn">Sign in</button>
+      <div id="forgotMsg"></div>
+      <button type="button" class="authlink" id="forgotPw">Forgot password?</button>
+      <button type="button" class="authlink" id="loginBackToDesk" style="display:none">Back to the desk</button>
+    </div>
+  </div>
+
+  <div id="setPasswordView" style="display:none">
+    <div class="mast">
+      <h1>MAUVE</h1>
+      <div class="sub">Set a password for your account.</div>
+    </div>
+    <div class="card">
+      <div id="setPwErr"></div>
+      <div class="authnote" id="setPwFor">Set a new password for your account.</div>
+      <input id="newPassword" type="password" placeholder="New password" autocomplete="new-password">
+      <input id="newPassword2" type="password" placeholder="Confirm new password" autocomplete="new-password">
+      <div class="authnote" id="setPwRule">Passwords need at least 8 characters.</div>
+      <button id="setPasswordBtn">Set password</button>
+      <button type="button" class="authlink" id="setPwSignOut">Sign out instead</button>
+    </div>
+  </div>
+
+  <div id="linkExpiredView" style="display:none">
+    <div class="mast">
+      <h1>MAUVE</h1>
+      <div class="sub">This link is no longer valid.</div>
+    </div>
+    <div class="card">
+      <div class="authnote">It may have expired or already been used. Return to sign in and select “Forgot password?” to request a new link.</div>
+      <button id="expiredBack">Back to sign in</button>
+    </div>
+  </div>
+
+  <div id="authHoldingView" style="display:none">
+    <div class="mast">
+      <h1>MAUVE</h1>
+      <div class="sub">One moment.</div>
     </div>
   </div>
 
@@ -620,6 +663,9 @@
       </div>
       <div>
         <button class="ghost" id="signOut">Sign out</button>
+        <div id="signedInAs"></div>
+        <div id="pwUpdatedNote" style="display:none">Password updated.</div>
+        <div id="pwOthersNote" style="display:none">Password updated. Other sessions could not be signed out.</div>
       </div>
     </div>
     </div>
@@ -754,6 +800,347 @@
   const SB_ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZrZWhvZGxheGJkdHBlaWZremNnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3MjkzNjQsImV4cCI6MjExMTMwNTM2NH0.YOaeb58PqQPUgLfEeg4dghO_kz_JR_bON3O38dL3p2A";
   const sb = window.supabase.createClient(SB_URL, SB_ANON);
   const $ = id => document.getElementById(id);
+
+  // Auth build (Dec 14, 2026): sign-in link handling. A recovery link
+  // lands with its tokens - or its error - in the address. Read them
+  // NOW, synchronously at script start: supabase-js consumes and
+  // clears the fragment as it picks the session up, so a read later
+  // in the page's life would see nothing.
+  function parseAuthLink(hash, search) {
+    const h = new URLSearchParams(String(hash || "").replace(/^#/, ""));
+    const q = new URLSearchParams(String(search || "").replace(/^\?/, ""));
+    const get = (k) => h.get(k) || q.get(k);
+    // Any error shape is a dead link - error, error_code, or an
+    // error_description on its own (some flows send only that).
+    const err = get("error"), errCode = get("error_code"), errDesc = get("error_description");
+    if (err || errCode || errDesc)
+      return { kind: "error", code: errCode || err || "error", claims: null, hasAuthParams: true };
+    if (get("type") === "recovery")
+      return { kind: "recovery", claims: decodeLinkClaims(get("access_token")), hasAuthParams: true };
+    // Anything else still carrying auth parameters - a PKCE ?code=
+    // landing, a truncated fragment (an access_token whose type was
+    // clipped by an email client), a magiclink or invite link - is
+    // a link this app cannot route on shape alone. It goes to the
+    // expired state unless the link itself established a session
+    // (enterApp decides, from the SIGNED_IN event); it never falls
+    // through silently to a bare sign-in form with the parameters
+    // left sitting in the address.
+    if (get("access_token") || get("code") || get("type"))
+      return { kind: "deadlink", claims: null, hasAuthParams: true };
+    return { kind: "none", claims: null, hasAuthParams: false };
+  }
+  // The token in a sign-in link is a JWT. Its claims only NAME the
+  // account the link was issued for - anyone can craft a link whose
+  // token claims any account, so a claim is never proof. The claims
+  // are read here only to be compared against the session Supabase
+  // actually created from the link; that session is the evidence.
+  // The token itself is never stored, logged or written anywhere.
+  function decodeLinkClaims(token) {
+    try {
+      const part = String(token || "").split(".")[1];
+      if (!part) return null;
+      // UTF-8 safe (Gemini fix, Dec 14, 2026): raw atob yields a
+      // Latin-1 string, which mangles every non-ASCII character in
+      // the payload - an accented character in an email address
+      // comes out as mojibake and the gate's comparison then fails
+      // against the real session. Decode the payload bytes as
+      // UTF-8 (percent-encode each byte, then decodeURIComponent).
+      const b64 = part.replace(/-/g, "+").replace(/_/g, "/");
+      const bin = atob(b64 + "=".repeat((4 - (b64.length % 4)) % 4));
+      let pct = "";
+      for (let i = 0; i < bin.length; i++) pct += "%" + ("0" + bin.charCodeAt(i).toString(16)).slice(-2);
+      const c = JSON.parse(decodeURIComponent(pct));
+      const claims = { sub: c.sub || "", email: c.email || "" };
+      // A token carrying no identity at all gives the gate nothing
+      // to compare - it is treated exactly like an unreadable one,
+      // and the gate fails closed on it (see the listener below).
+      return (claims.sub || claims.email) ? claims : null;
+    } catch (e) { return null; }
+  }
+  const AUTH_LINK = parseAuthLink(window.location.hash, window.location.search);
+  let recoveryPending = false;
+  // The user of the session Supabase created from THIS landing's
+  // link, set only when the PASSWORD_RECOVERY event fires for it.
+  // A session that was already stored in the browser never sets
+  // this - it predates the landing and proves nothing about it.
+  let recoveryUser = null;
+  // The gate's verdict on this landing's recovery link: "" while
+  // undecided, "ok" once the PASSWORD_RECOVERY event has verified
+  // the link session, "dead" once the link is treated as expired.
+  // The boot read and the event arrive independently; routing
+  // waits for the verdict instead of guessing from the URL shape.
+  let recoveryVerdict = "";
+  // The bounded settle window (fix pass 2, Dec 14, 2026): a link
+  // landing is not decided until the boot read is in AND this
+  // window has closed, or a link event decides it sooner. One
+  // macrotask of grace was too short - on a slow phone supabase-js
+  // can take far longer than that to finish loading and fire the
+  // recovery event, and a good link flashed "expired" in the gap.
+  // While the window is open an undecided landing shows the
+  // neutral holding view ("One moment."), never the expired view;
+  // the ceiling is short enough that a truly dead link still lands
+  // on the expired screen without a long hang.
+  const AUTH_SETTLE_MS = 1500;
+  let authSettled = false;
+  // Set when the auth-state listener itself decided a link
+  // landing (the PASSWORD_RECOVERY paths): the router must not
+  // overwrite that decision with its own undecided-state holding
+  // view when the boot read arrives afterwards.
+  let authLinkDecided = false;
+  // Set when the user dismisses a dead link via "Back to sign
+  // in": from there the stored session routes as on a plain load
+  // (the desk, or the set-password screen if a password is still
+  // owed on it) instead of being bounced back to the expired view
+  // by the link kind it arrived on.
+  let linkDismissed = false;
+  // Set when a SIGNED_OUT event ends the landing's session: the
+  // settle timer must not resurrect a routing decision for a
+  // session that is gone.
+  let authSessionEnded = false;
+  // The boot getSession() result: undefined until that read
+  // resolves (or fails), then the session or null. Any routing
+  // that depends on the stored session waits for this.
+  let bootSession = undefined;
+  // The user of a session supabase-js created from THIS landing's
+  // link (a SIGNED_IN fired during initialisation), as opposed to
+  // a session that was already stored in the browser.
+  let linkSessionUser = null;
+  const APP_URL = "https://mrmauvehq.github.io/Maybe-app/";
+
+  // "Password still owed" flag (Gemini fix, Dec 14, 2026; storage
+  // moved in fix pass 2): set in localStorage when a verified
+  // recovery session lands, and cleared when the password is set
+  // or the user signs out. If the app reloads while the flag
+  // stands - the user switched to a password manager and iOS
+  // reloaded the tab, say - the address no longer carries the
+  // link, but the flag routes that account's fresh recovery
+  // session back to the set-password screen (which carries its
+  // own "Sign out instead" choice) instead of sailing past the
+  // step to the desk. The flag lives in localStorage, the same
+  // storage supabase-js keeps the session in: sessionStorage is
+  // tab-scoped, which left a bypass - open the app in a new tab,
+  // or let the Gmail webview spawn a fresh one, and the flag was
+  // gone while the session carried over. localStorage is shared
+  // the way the session is shared, and if localStorage is blocked
+  // the session cannot persist either, so the blocked-storage
+  // bypass closes with it. The flag names the account it belongs
+  // to and is honoured only for that account's session.
+  const PW_OWED_KEY = "mauvePwOwed";
+  function setPwOwed(userId) { try { localStorage.setItem(PW_OWED_KEY, String(userId || "")); } catch (e) {} }
+  function clearPwOwed() { try { localStorage.removeItem(PW_OWED_KEY); } catch (e) {} }
+  function pwOwedFor(userId) {
+    try { return !!userId && localStorage.getItem(PW_OWED_KEY) === String(userId); } catch (e) { return false; }
+  }
+
+  // No sign-in code lingers: once a landing has been read and
+  // routed, the fragment (and any link parameters) come out of the
+  // address bar, so nothing from the link sits in browser history.
+  function wipeAuthAddress() {
+    try { history.replaceState(null, "", window.location.pathname); } catch (e) {}
+  }
+
+  // The signed-in-as line follows the session actually in force:
+  // the auth-state listener feeds it every session change, and
+  // showDesk refreshes it on each showing. A null session blanks
+  // the line - it must never name an account whose session is gone.
+  function syncSignedInAs(session) {
+    const el = $("signedInAs");
+    if (!el) return;
+    el.textContent = session && session.user && session.user.email
+      ? "Signed in as " + session.user.email : "";
+  }
+
+  function showAuthView(id) {
+    for (const v of ["loginView", "setPasswordView", "linkExpiredView", "deskView", "authHoldingView"])
+      $(v).style.display = v === id ? "block" : "none";
+  }
+  function showSetPassword() {
+    // The screen names the account it will change - the email of
+    // the verified link session, never anything typed.
+    $("setPwFor").textContent = recoveryUser && recoveryUser.email
+      ? "Set a new password for " + recoveryUser.email
+      : "Set a new password for your account.";
+    wipeAuthAddress();
+    showAuthView("setPasswordView");
+  }
+  function showLinkExpired() {
+    // wipeAuthAddress also clears the dead link from the address,
+    // so a reload lands on the plain sign-in screen rather than
+    // back on this state.
+    wipeAuthAddress();
+    showAuthView("linkExpiredView");
+  }
+  // Where a landed session goes: a verified recovery session sets a
+  // password first; anything else goes straight to the desk, as
+  // before. A recovery-looking landing with NO session created from
+  // the link itself is treated as a dead link - the password screen
+  // must never open on the strength of a session that was already
+  // sitting in the browser, which could be another account's.
+  function enterApp() {
+    if (!linkDismissed) {
+      if (AUTH_LINK.kind === "error") { showLinkExpired(); return; }
+      if (AUTH_LINK.kind === "recovery") {
+        if (recoveryVerdict === "ok" && recoveryUser) { showSetPassword(); return; }
+        if (recoveryVerdict === "dead") { showLinkExpired(); return; }
+        // Undecided: the PASSWORD_RECOVERY event has not fired
+        // yet. supabase-js notifies subscribers asynchronously
+        // around initialisation, and on a slow phone finishing
+        // that load can take far longer than the boot read
+        // (Gemini fix, Dec 14, 2026; bounded wait, fix pass 2).
+        // Decide only when the boot read is in AND the settle
+        // window has closed - until then the neutral holding
+        // view, never a flash of the expired view at a link that
+        // may be good, and no premature wipe of an address that
+        // has not been verified yet. If the window closes with
+        // no event, the link created no session: it is dead, and
+        // lands exactly where the wrong-account case does.
+        if (bootSession !== undefined && authSettled) {
+          recoveryVerdict = "dead"; showLinkExpired(); return;
+        }
+        showAuthView("authHoldingView");
+        return;
+      }
+      if (AUTH_LINK.kind === "deadlink") {
+        // The listener may already have decided this landing (a
+        // PASSWORD_RECOVERY event on it fails closed); that
+        // decision stands and the router does not overwrite it.
+        if (authLinkDecided) return;
+        // The link itself established a session (SIGNED_IN during
+        // initialisation): its owner is signed in, so the desk.
+        if (linkSessionUser) { wipeAuthAddress(); showDesk(); return; }
+        // No session from the link so far - but the link's own
+        // session event can lag the boot read the same way the
+        // recovery event can, so the expired state waits for the
+        // settle window too, and its wipe takes the parameters
+        // out of the address when it lands. A ?code= landing that
+        // establishes no session ends here, after the wait:
+        // ?code= (PKCE) links are unsupported - this app uses
+        // fragment links - so the expired screen is the correct
+        // end for a dead one (documented edge, fix pass 2).
+        if (bootSession !== undefined && authSettled) { showLinkExpired(); return; }
+        if (bootSession !== undefined) showAuthView("authHoldingView");
+        return;
+      }
+    }
+    // Plain load, no link parameters - or a dead link the user
+    // has dismissed via "Back to sign in", which from here routes
+    // exactly like one (fix pass 2: "Back to the desk" comes
+    // through this router, so what follows applies to it too).
+    // A stored session goes to the desk, as before - unless the
+    // password step is still owed on it (the reload case): then
+    // the set-password screen, naming the account, with its
+    // "Sign out instead" choice. The owed flag only ever names
+    // the account whose verified recovery session set it, and
+    // the submit handler re-verifies the session against it
+    // before anything is called.
+    if (bootSession === undefined) return;
+    if (bootSession) {
+      if (pwOwedFor(bootSession.user && bootSession.user.id)) {
+        recoveryUser = bootSession.user;
+        recoveryVerdict = "ok";
+        recoveryPending = true;
+        showSetPassword();
+        return;
+      }
+      showDesk();
+    }
+  }
+  // The canonical recovery signal, and the only proof a landing is
+  // genuine: supabase-js fires this when IT creates a session from
+  // the link. The set-password screen opens only for that session,
+  // and only when the session's own user is the account the link
+  // named (claims compared, never trusted). A stored session that
+  // merely survives a landing - the link's session failed to land
+  // and another account stays signed in - never qualifies.
+  sb.auth.onAuthStateChange((event, session) => {
+    if (event === "PASSWORD_RECOVERY") {
+      // Every path through this branch decides the landing; the
+      // router defers to the decision (see authLinkDecided).
+      authLinkDecided = true;
+      const user = session && session.user;
+      if (!user) {
+        recoveryUser = null; recoveryVerdict = "dead"; recoveryPending = false;
+        showLinkExpired(); return;
+      }
+      const claims = AUTH_LINK.claims;
+      // Fail closed, no conditions (Gemini fix, Dec 14, 2026;
+      // qualifier dropped in fix pass 2): if a link event has no
+      // readable claims, the gate has nothing to compare and the
+      // set-password screen never opens - whatever kind the
+      // landing was classified as. The qualifier this carried
+      // ("recovery" landings only) left a shape out: a recovery
+      // link classified as a deadlink - a PKCE ?code= recovery
+      // link, a fragment whose type was clipped - has claims of
+      // null by construction, so both guards were skipped and the
+      // gate opened on an unverifiable event.
+      if (!claims) {
+        recoveryUser = null; recoveryVerdict = "dead"; recoveryPending = false;
+        showLinkExpired(); return;
+      }
+      if (claims && ((claims.sub && claims.sub !== user.id) ||
+                     (claims.email && user.email && claims.email !== user.email))) {
+        recoveryUser = null; recoveryVerdict = "dead"; recoveryPending = false;
+        showLinkExpired(); return;
+      }
+      recoveryUser = user;
+      recoveryVerdict = "ok";
+      recoveryPending = true;
+      setPwOwed(user.id);
+      showSetPassword();
+      return;
+    }
+    if (event === "SIGNED_IN") {
+      // A SIGNED_IN fired during initialisation - before the boot
+      // routing settles - is a session this landing's own link
+      // created. One fired later is an ordinary sign-in and is
+      // routed by its own handler, not from here.
+      if (bootSession === undefined) linkSessionUser = (session && session.user) || linkSessionUser;
+      syncSignedInAs(session);
+      return;
+    }
+    if (event === "SIGNED_OUT") {
+      recoveryUser = null; recoveryVerdict = ""; recoveryPending = false;
+      clearPwOwed();
+      syncSignedInAs(null);
+      // The boot read is a snapshot of a session that no longer
+      // exists: void it, so no later routing can act on it, and
+      // mark the landing ended so the settle timer makes no
+      // decision for a session that is gone (fix pass 2).
+      authSessionEnded = true;
+      bootSession = null;
+      // No live session, so no way back to a desk: the sign-in
+      // screen's "Back to the desk" link goes away with the
+      // session it pointed at (fix pass 2).
+      const backToDesk = $("loginBackToDesk");
+      if (backToDesk) backToDesk.style.display = "none";
+      // Whatever the session was, it is gone: if the desk, the
+      // set-password screen OR the holding screen is up, leave
+      // it - the sign-in screen is the only honest view left
+      // (fix pass 2: the set-password screen was left standing
+      // by the first fix; post-short-pass: the holding screen
+      // was left standing too - its settle timer is disarmed
+      // above, so without this the user sat on "One moment."
+      // until reload).
+      if ($("deskView").style.display !== "none" || $("setPasswordView").style.display !== "none" || $("authHoldingView").style.display !== "none")
+        showAuthView("loginView");
+      return;
+    }
+    if (event === "USER_UPDATED" || event === "TOKEN_REFRESHED") {
+      syncSignedInAs(session);
+      return;
+    }
+  });
+  // The settle window closes AUTH_SETTLE_MS after the page's
+  // scripts start (fix pass 2): an undecided link landing is
+  // decided then, from the boot read and whatever the events
+  // brought. Landings the events already decided, plain loads,
+  // and landings whose session has ended are not re-routed.
+  setTimeout(() => {
+    authSettled = true;
+    if (authSessionEnded) return;
+    if (AUTH_LINK.kind === "recovery" && recoveryVerdict === "") enterApp();
+    else if (AUTH_LINK.kind === "deadlink" && !linkSessionUser && !authLinkDecided) enterApp();
+  }, AUTH_SETTLE_MS);
   const money = n => "$" + Number(n).toLocaleString("en-US", {minimumFractionDigits: 2, maximumFractionDigits: 2});
 
   // External documents open in a new window so the reader stays in
@@ -770,9 +1157,31 @@
   });
 
   async function showDesk() {
+    // The "Password updated." line belongs to one landing only -
+    // the one that follows a successful set. Every desk showing
+    // starts with it hidden; the set-password handler turns it on
+    // for its own landing after calling showDesk.
+    $("pwUpdatedNote").style.display = "none";
+    $("pwOthersNote").style.display = "none";
     $("loginView").style.display = "none";
+    $("setPasswordView").style.display = "none";
+    $("linkExpiredView").style.display = "none";
+    $("authHoldingView").style.display = "none";
     $("deskView").style.display = "block";
     $("loginView").style.display = "none";
+    // Signed-in-as line (Dec 14, 2026): one read-only line naming
+    // the account of the session actually in force, read fresh from
+    // the session every time the desk is shown. Sign out reloads
+    // the app, so the line can never outlive its session.
+    // Cleared before the fresh read: the line must never show a
+    // previous session's account while the read is in flight. A
+    // failed read leaves the line blank rather than stale - the
+    // auth-state listener is the primary sync and corrects the
+    // line on the next session event (Gemini fix, Dec 14, 2026).
+    syncSignedInAs(null);
+    sb.auth.getSession().then(({ data }) => {
+      syncSignedInAs(data && data.session);
+    }).catch(() => {});
     if (!greeted) {
       greeted = true;
       try { localStorage.removeItem(THREAD_KEY); } catch (e) {}
@@ -793,7 +1202,134 @@
     if (error) { $("err").textContent = error.message; return; }
     showDesk();
   };
-  $("signOut").onclick = async () => { try { sessionStorage.removeItem("mauveView"); } catch (e) {} await sb.auth.signOut(); location.reload(); };
+  $("signOut").onclick = async () => { try { sessionStorage.removeItem("mauveView"); } catch (e) {} clearPwOwed(); await sb.auth.signOut(); location.reload(); };
+
+  // Auth build (Dec 14, 2026): forgot password. The confirmation
+  // wording is the same whether or not the address has an account -
+  // Supabase answers success either way, and the wording matches.
+  $("forgotPw").onclick = async () => {
+    const msg = $("forgotMsg");
+    msg.className = "";
+    msg.textContent = "";
+    const email = $("email").value.trim();
+    if (!email) { msg.textContent = "Enter your email address first."; return; }
+    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: APP_URL });
+    if (error) {
+      const m = String(error.message || "");
+      msg.textContent = /rate|too many/i.test(m)
+        ? "Please wait a few minutes before requesting another reset link."
+        : "We couldn't send the reset email. Please try again in a few minutes.";
+      return;
+    }
+    msg.className = "ok";
+    msg.textContent = "If an account exists for this email address, a reset link will be sent shortly.";
+  };
+
+  // Auth build (Dec 14, 2026): set-password screen, shown only for
+  // a verified recovery landing. The password is checked on screen
+  // first - length and the second entry - and only then sent to
+  // Supabase. One password rule everywhere: the screen's minimum is
+  // 8, stated on the screen, and the server setting is raised to
+  // match at deploy (see the build record) so the screen never
+  // accepts something the server then rejects.
+  function checkNewPasswords(a, b) {
+    if (!a || a.length < 8) return "Use at least 8 characters.";
+    if (a !== b) return "Passwords do not match.";
+    return "";
+  }
+  let setPwBusy = false;
+  $("setPasswordBtn").onclick = async () => {
+    if (setPwBusy) return;
+    // Claimed synchronously, before the first await: the button is
+    // disabled and the handler cannot re-enter, so a double-tap -
+    // or a second programmatic click - fires updateUser exactly
+    // once. Every path that leaves the user on this screen
+    // releases the claim again (Gemini fix, Dec 14, 2026).
+    setPwBusy = true;
+    const btn = $("setPasswordBtn");
+    btn.disabled = true;
+    const release = () => { setPwBusy = false; btn.disabled = false; };
+    const errEl = $("setPwErr");
+    errEl.textContent = "";
+    // The password changes only for the verified link session, and
+    // only while that session is still the active one. In any other
+    // state updateUser is unreachable - the landing is treated as a
+    // dead link instead, so a stray stored session (possibly another
+    // account's) can never have its password changed from here. The
+    // session is re-verified immediately before the updateUser
+    // call below, as close to it as this app can get - the build
+    // record states the residual multi-tab risk that remains.
+    if (!recoveryUser) { release(); showLinkExpired(); return; }
+    let active = null;
+    try {
+      const { data } = await sb.auth.getSession();
+      active = data && data.session;
+    } catch (e) { active = null; }
+    if (!active || !active.user || active.user.id !== recoveryUser.id) { release(); showLinkExpired(); return; }
+    const problem = checkNewPasswords($("newPassword").value, $("newPassword2").value);
+    if (problem) { errEl.textContent = problem; release(); return; }
+    let updateRes = null, updateThrew = null;
+    try { updateRes = await sb.auth.updateUser({ password: $("newPassword").value }); }
+    catch (e) { updateThrew = e; }
+    const updateError = updateThrew || (updateRes && updateRes.error);
+    if (updateError) {
+      errEl.textContent = updateError.message || "The password could not be set just now. Please try again in a few minutes.";
+      release();
+      return;
+    }
+    // The password is set from here. Setting it ends every OTHER
+    // session on the account while this session continues - and
+    // that call is part of the step: if it fails, the desk line
+    // says so instead of presenting the step as fully done.
+    let othersRes = null, othersThrew = null;
+    try { othersRes = await sb.auth.signOut({ scope: "others" }); }
+    catch (e) { othersThrew = e; }
+    const othersFailed = !!(othersThrew || (othersRes && othersRes.error));
+    clearPwOwed();
+    recoveryPending = false;
+    $("newPassword").value = "";
+    $("newPassword2").value = "";
+    // Release the submit claim on the success path too (fix
+    // pass 2): if this screen is ever re-entered in the same page
+    // lifecycle, the button must not be left disabled by a set
+    // that already succeeded.
+    release();
+    showDesk();
+    // One confirmation line on the desk for this landing - a
+    // string, not a screen (Jay's ruling, Dec 14, 2026). When the
+    // other-session sign-out failed, the line says that instead.
+    if (othersFailed) $("pwOthersNote").style.display = "block";
+    else $("pwUpdatedNote").style.display = "block";
+  };
+  $("setPwSignOut").onclick = async () => { recoveryPending = false; clearPwOwed(); await sb.auth.signOut(); location.reload(); };
+  $("expiredBack").onclick = async () => {
+    // "Back to sign in" reaches the sign-in screen itself, with
+    // its "Forgot password?" link, even when a session is stored
+    // (Gemini fix, Dec 14, 2026) - nobody is signed out to get
+    // there. The dead link is dismissed from here: if the user
+    // then goes "Back to the desk", the router treats the stored
+    // session as on a plain load rather than bouncing them back
+    // to this expired state (fix pass 2). When a session does
+    // exist, the sign-in screen offers that way back.
+    linkDismissed = true;
+    showAuthView("loginView");
+    const back = $("loginBackToDesk");
+    if (back) {
+      back.style.display = "none";
+      try {
+        const { data } = await sb.auth.getSession();
+        if (data && data.session) back.style.display = "";
+      } catch (e) {}
+    }
+  };
+  // "Back to the desk" goes through the router, not straight to
+  // the desk (fix pass 2): the router's plain-load path applies
+  // the password-owed check, so an account that still owes its
+  // password step lands on the set-password screen, not the
+  // desk. The link itself is hidden whenever there is no live
+  // session (see the SIGNED_OUT handler), so this cannot be
+  // reached with nobody signed in.
+  $("loginBackToDesk").onclick = () => { enterApp(); };
 
   // Front Row feed (Dec 2, 2026; clean-list restyle Dec 8, 2026):
   // primary documents from clean_feed, newest first - a plain list:
@@ -4966,7 +5502,22 @@ async function buildReportPdf(PDFLib, rawText, subtitle) {
     $("micBtn").classList.add("rec");
     recog.start();
   };
-  sb.auth.getSession().then(({ data }) => { if (data.session) showDesk(); });
+  sb.auth.getSession().then(({ data }) => {
+    // Auth build (Dec 14, 2026): every landing routes through
+    // enterApp with the boot read in hand - expired links get
+    // their own state, verified recovery sessions set a password
+    // first, a plain existing session behaves exactly as before.
+    bootSession = data && data.session ? data.session : null;
+    enterApp();
+  }).catch(() => {
+    // A failed session read must not strand a landed link in the
+    // address bar (Gemini fix, Dec 14, 2026): route anyway, with
+    // no session in hand. Dead links still get their state and
+    // their wipe; a recovery landing gets the event's grace and
+    // then the expired state.
+    bootSession = null;
+    enterApp();
+  });
 </script>
 </body>
 </html>
