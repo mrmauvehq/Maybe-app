@@ -33,7 +33,9 @@
   .mast button.ghost { color:#fff; border-color:rgba(255,255,255,.45); }
   #err { color:#b00020; font-size:14px; min-height:18px; margin-bottom:8px; }
   .pill { display:inline-block; background:#fff; border:1px solid var(--plum); color:var(--plum); border-radius:999px; padding:2px 10px; font-size:12px; font-weight:600; }
-  .chatlog { max-height:340px; overflow-y:auto; margin-bottom:10px; padding-bottom:12px; }
+  /* Dec 13, 2026 (Basis build): no nested scroll - the log grows
+     with the page, so an answer gets the full screen. */
+  .chatlog { margin-bottom:10px; padding-bottom:12px; }
   .msg { padding:9px 12px; border-radius:12px; margin-bottom:8px; font-size:15px; line-height:1.45; white-space:pre-wrap; }
   .msg.me { background:#fff; border:1px solid var(--line); border-left:3px solid var(--plum); margin-left:36px; }
   .msg.bot { background:#fff; border:1px solid var(--line); margin-right:36px; }
@@ -179,6 +181,8 @@
   .mv-evdate { font-size:11px; font-weight:800; letter-spacing:.05em; color:var(--plum); min-width:82px; text-transform:uppercase; line-height:1.35; }
   .mv-evrow p { font-size:13.5px; line-height:1.45; margin:0; }
   .mv-evkind { display:block; font-size:11px; color:#6f6a6c; margin-top:2px; }
+  .mv-basisn { font-size:11px; font-weight:800; letter-spacing:.05em; color:var(--plum); min-width:82px; line-height:1.35; }
+  .mv-ref { font-size:.72em; font-weight:700; color:var(--plum); white-space:nowrap; }
   .mv-basis { font-size:13.5px; line-height:1.5; margin:0; }
   .mv-cannot { font-size:13px; color:#5b4c53; line-height:1.52; margin-top:13px; }
   .mv-cannot .mv-kick { display:block; margin-bottom:4px; }
@@ -246,6 +250,7 @@
   .cg-welcome { margin-top:10px; background:#fff; border:1px solid var(--line); border-radius:12px;
     padding:10px 12px; font-family:"Noto Serif Display", Georgia, "Times New Roman", serif;
     font-weight:300; font-size:16.5px; line-height:1.4; color:var(--ink); }
+  #cgWelcome.gone { display:none; }
   .cg-resetrow { margin-top:9px; }
   .cg-reset { width:auto; background:none; border:none; border-radius:0; color:#8a7f86;
     font-size:12.5px; font-weight:400; padding:2px 0; cursor:pointer; }
@@ -633,7 +638,7 @@
           <h2 style="margin:0">The Concierge</h2>
           <img class="cg-avatar" src="https://fkehodlaxbdtpeifkzcg.supabase.co/storage/v1/object/public/illustrations/concierge-avatar.png" alt="The Concierge">
         </div>
-        <div class="cg-welcome">Welcome to Mauve. I'm your Concierge - the house's memory, its eyes on the market, and a partner at your desk, from invoices to campaigns. Ask, and I'll pull it.</div>
+        <div class="cg-welcome" id="cgWelcome">Welcome to Mauve. I'm your Concierge - the house's memory, its eyes on the market, and a partner at your desk, from invoices to campaigns. Ask, and I'll pull it.</div>
       </div>
       <div class="chatlog" id="chatLog"></div>
       <div class="mv-home-thimble" id="cgHomeThimble" aria-hidden="true"><svg viewBox="0 0 120 112"><path d="M27 80 L29.5 46 C31 27 43 13 60 13 C77 13 89 27 90.5 46 L93 80 Z" fill="#111111"/><path d="M40 72 L41.5 47 C42.5 33 47 25 53 20 C45.5 25.5 39.5 36 38.5 49 L38 72 Z" fill="#FFFFFF"/><circle cx="60" cy="27" r="3.8" fill="#915F6D"/><circle cx="48" cy="38" r="3.1" fill="#FFFFFF"/><circle cx="60" cy="38" r="3.1" fill="#FFFFFF"/><circle cx="72" cy="38" r="3.1" fill="#FFFFFF"/><circle cx="42" cy="50" r="3.1" fill="#FFFFFF"/><circle cx="54" cy="50" r="3.1" fill="#FFFFFF"/><circle cx="66" cy="50" r="3.1" fill="#FFFFFF"/><circle cx="78" cy="50" r="3.1" fill="#FFFFFF"/><circle cx="41" cy="62" r="3.1" fill="#FFFFFF"/><circle cx="53" cy="62" r="3.1" fill="#FFFFFF"/><circle cx="65" cy="62" r="3.1" fill="#FFFFFF"/><circle cx="77" cy="62" r="3.1" fill="#FFFFFF"/><circle cx="45" cy="73" r="3.1" fill="#FFFFFF"/><circle cx="57" cy="73" r="3.1" fill="#FFFFFF"/><circle cx="69" cy="73" r="3.1" fill="#FFFFFF"/><rect x="21" y="85" width="78" height="11" rx="3.5" fill="#111111"/></svg></div>
@@ -2005,11 +2010,19 @@
 
   const chatHistory = [];
   let greeted = false;
+  function mvCollapseWelcome() {
+    // Dec 13, 2026 (Basis build): the welcome stands until the
+    // first question is asked, then it folds away so the answer
+    // gets the screen.
+    const w = $("cgWelcome");
+    if (w) w.classList.add("gone");
+  }
   function addMsg(cls, text) {
     const d = document.createElement("div");
     d.className = "msg " + cls; d.textContent = text;
     $("chatLog").appendChild(d);
-    $("chatLog").scrollTop = $("chatLog").scrollHeight;
+    if (cls === "me") mvCollapseWelcome();
+    mvScrollLog();
     mvSyncHomeThimble();
     return d;
   }
@@ -2180,7 +2193,7 @@
   // words or an answer in flight only gets a thin banner, because
   // an update never blows away a conversation. One auto-reload per
   // build per session, so a stale cache can never loop.
-  const APP_BUILD = "20261213-1";
+  const APP_BUILD = "20261213-2";
   function mvBuildNewer(latest) {
     const parts = (x) => String(x || "").split(/[^0-9]+/).filter(Boolean).map(Number);
     const a = parts(latest), b = parts(APP_BUILD);
@@ -2304,6 +2317,16 @@
     if (document.visibilityState === "visible") checkMailbox();
   });
   function escT(t) { return t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+  function mvScrollLog() {
+    // Dec 13, 2026 (Basis build): the log no longer scrolls
+    // inside its card - the page scrolls - so following the
+    // thread means bringing the log's last entry into view.
+    const log = $("chatLog");
+    const last = log && log.lastElementChild;
+    if (last && last.scrollIntoView) {
+      try { last.scrollIntoView({ block: "end" }); } catch (e) { last.scrollIntoView(); }
+    }
+  }
   // Clickable contacts (Jay, Dec 10, 2026): @dressboston opens their
   // Instagram; likewise emails, phones and bare store domains in
   // Concierge answers and code-rendered cards (both render through
@@ -2627,6 +2650,11 @@
   // lift it straight out of this file and test what actually ships.
   const mvEsc = (typeof escT === "function") ? escT
     : (t) => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  function mvRefs(h) {
+    // Dec 13, 2026 (Basis build): a [n] marker in the prose is a
+    // reference to a Basis line, set small and in the mauve.
+    return String(h).replace(/\[(\d{1,2})\]/g, '<sup class="mv-ref">[$1]</sup>');
+  }
   function mvInline(s) {
     // Escape first, then the one piece of markdown an advice answer
     // earns. No linkify here: advice prose carries no contacts, and
@@ -2635,7 +2663,7 @@
     h = h.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
     h = h.replace(/`([^`]+)`/g, "$1");
     h = h.replace(/(^|[^*])\*([^*\n]+)\*/g, "$1$2");
-    return h;
+    return mvRefs(h);
   }
   function mvStripMarkers(t) {
     // Every marker out, meta line and all - the plain fallback and
@@ -2654,12 +2682,13 @@
     return s.replace(/\n{3,}/g, "\n\n").trim();
   }
   function mvStreamStrip(t) {
-    // Streaming: the meta line is appended last by code, so anything
+    // Streaming: the meta line is appended last by code, and the
+    // basis block rides at the end of the model's answer, so anything
     // from its marker on is held back whole, finished or not.
     // Complete labels come out; a half-written marker at the end of
     // the buffer is caught by streamSafeText's unclosed-[[ holdback.
     let s = String(t == null ? "" : t);
-    const meta = s.search(/\[\[\s*mauve[-_]meta\b/i);
+    const meta = s.search(/\[\[\s*mauve[-_](?:meta|basis)\b/i);
     if (meta >= 0) s = s.slice(0, meta);
     return s.replace(/^[ \t]*\[\[\s*\/?\s*mauve(?:[-_][a-z-]+)?\s*\]\][ \t]*\n?/gim, "")
             .replace(/\[\[\s*\/?\s*mauve[^\]]*\]\]/gi, "");
@@ -2680,11 +2709,30 @@
       .map((e) => (e && typeof e === "object")
         ? { title: str(e.title, 200), date: str(e.date, 40), kind: kind(e.kind) } : null)
       .filter((e) => e && e.title);
+    // Dec 13, 2026 (Basis build): the Basis of Our Read rows ride
+    // the same meta line, validated here a second time - kinds
+    // from the closed set, a link only as a clean http(s) URL.
+    const MV_BASIS_KINDS = ["Official filing", "Company statement", "Press", "Mauve record"];
+    const basis = (Array.isArray(m.basis) ? m.basis.slice(0, 10) : [])
+      .map((r) => {
+        if (!r || typeof r !== "object") return null;
+        const link = (typeof r.link === "string" && /^https?:\/\/\S+$/.test(r.link)
+          && !/["'<>\[\]]/.test(r.link)) ? r.link.slice(0, 300) : null;
+        const row = {
+          n: (Number.isInteger(r.n) && r.n > 0 && r.n <= 99) ? r.n : null,
+          doc: str(r.doc, 200), publisher: str(r.publisher, 120),
+          period: str(r.period, 120),
+          kind: MV_BASIS_KINDS.indexOf(r.kind) >= 0 ? r.kind : null,
+          checked: str(r.checked, 60), link: link,
+        };
+        return (row.n && row.doc && row.publisher && row.period && row.kind && row.checked) ? row : null;
+      })
+      .filter(Boolean);
     const meta = {
       records: (Number.isInteger(m.records) && m.records > 0 && m.records <= 100000) ? m.records : 0,
-      from: str(m.from, 40), to: str(m.to, 40), evidence: evidence,
+      from: str(m.from, 40), to: str(m.to, 40), evidence: evidence, basis: basis,
     };
-    return (meta.records || meta.from || meta.to || evidence.length) ? meta : null;
+    return (meta.records || meta.from || meta.to || evidence.length || basis.length) ? meta : null;
   }
   function mvPrice(name) {
     // The retail price is read from the option's own name line and
@@ -2827,7 +2875,21 @@
     let h = "";
     if (a.choice) h += mvChoiceHtml(a.choice);
     const meta = a.meta;
-    if (meta && meta.evidence.length) {
+    if (meta && meta.basis && meta.basis.length) {
+      // Dec 13, 2026 (Basis build): The Basis of Our Read replaces
+      // "What our records say" - every source the answer used, not
+      // only our records, one line each, numbered to match the
+      // markers in the prose. What we cannot prove stays directly
+      // under it (rendered below, unchanged).
+      h += '<div class="mv-kick"' + (a.choice ? ' style="margin-top:18px"' : "")
+        + '>The Basis of Our Read</div><div class="mv-ev">'
+        + meta.basis.map((r) => '<div class="mv-evrow"><div class="mv-basisn">[' + r.n + "]</div><p>"
+          + mvEsc(r.doc)
+          + '<span class="mv-evkind">' + mvEsc(r.publisher) + " &middot; " + mvEsc(r.period)
+          + " &middot; " + mvEsc(r.kind) + " &middot; Checked " + mvEsc(r.checked)
+          + (r.link ? ' &middot; <a href="' + mvEsc(r.link) + '" target="_blank" rel="noopener">Source</a>' : "")
+          + "</span></p></div>").join("") + "</div>";
+    } else if (meta && meta.evidence.length) {
       h += '<div class="mv-kick"' + (a.choice ? ' style="margin-top:18px"' : "")
         + '>What our records say</div><h3 class="mv-h">The evidence, dated</h3><div class="mv-ev">'
         + meta.evidence.map((e) => '<div class="mv-evrow"><div class="mv-evdate">'
@@ -2884,7 +2946,7 @@
     if (a.pre && proseHtml) h += '<div class="mv-outside">' + proseHtml(a.pre) + "</div>";
     h += '<article class="mv-card"><div class="mv-body">'
       + '<div class="mv-kick">Our read</div>'
-      + '<h3 class="mv-verdict">' + mvEsc(a.verdict) + "</h3>"
+      + '<h3 class="mv-verdict">' + mvRefs(mvEsc(a.verdict)) + "</h3>"
       + '<p class="mv-why">' + mvInline(a.why) + "</p>";
     if (a.flip) h += '<div class="mv-flip"><b>When this flips.</b> ' + mvInline(a.flip) + "</div>";
     if (a.choiceText) h += '<div class="mv-next"><div class="mv-kick">The choice</div>'
@@ -2897,7 +2959,16 @@
     if (chips.length) h += '<div class="mv-chips">' + chips.map((c) => '<span class="mv-chip">' + mvEsc(c) + "</span>").join("") + "</div>";
     if (hasEvidence || hasMoney) {
       h += '<div class="mv-more">';
-      if (hasEvidence) h += '<button type="button" class="mv-solid" data-mv-toggle="evidence" aria-expanded="false">Show me the evidence</button>';
+      if (hasEvidence) {
+        // Dec 13, 2026 (Basis build): where the answer carries a
+        // basis, the tap is named for it, with the source count;
+        // the panel itself starts folded, on mobile and desktop
+        // alike, as the evidence panel always has.
+        const basisN = meta && meta.basis ? meta.basis.length : 0;
+        h += basisN
+          ? '<button type="button" class="mv-solid" data-mv-toggle="evidence" aria-expanded="false" data-mv-label-closed="The Basis of Our Read (' + basisN + (basisN === 1 ? " source" : " sources") + ')" data-mv-label-open="Hide the basis">The Basis of Our Read (' + basisN + (basisN === 1 ? " source" : " sources") + ")</button>"
+          : '<button type="button" class="mv-solid" data-mv-toggle="evidence" aria-expanded="false">Show me the evidence</button>';
+      }
       if (hasMoney) h += '<button type="button" data-mv-toggle="money" aria-expanded="false">Run the money</button>';
       h += "</div>";
     }
@@ -2926,7 +2997,13 @@
       if (a.choice.real) out.push("The real question: " + a.choice.real);
     }
     if (a.choiceText) out.push("", "The choice:", a.choiceText);
-    if (a.meta && a.meta.evidence.length) {
+    if (a.meta && a.meta.basis && a.meta.basis.length) {
+      out.push("", "The Basis of Our Read:");
+      for (const r of a.meta.basis) {
+        out.push("[" + r.n + "] " + r.doc + " - " + r.publisher + ". " + r.period + ". " + r.kind
+          + ". Checked " + r.checked + "." + (r.link ? " " + r.link : ""));
+      }
+    } else if (a.meta && a.meta.evidence.length) {
       out.push("", "The evidence:");
       for (const e of a.meta.evidence) {
         out.push("- " + e.title + (e.date ? " (" + e.date + ")" : "") + (e.kind ? " - " + e.kind : ""));
@@ -2954,7 +3031,8 @@
         if (!panel) return;
         panel.hidden = !panel.hidden;
         btn.setAttribute("aria-expanded", panel.hidden ? "false" : "true");
-        btn.textContent = labels[key][panel.hidden ? 0 : 1];
+        const own = btn.getAttribute(panel.hidden ? "data-mv-label-closed" : "data-mv-label-open");
+        btn.textContent = own || labels[key][panel.hidden ? 0 : 1];
       };
     });
     card.querySelectorAll("[data-mv-cost]").forEach((inp) => {
@@ -3006,9 +3084,9 @@
           el.appendChild(document.createElement("br"));
           el.appendChild(b);
         }
-        $("chatLog").scrollTop = $("chatLog").scrollHeight;
+        mvScrollLog();
       })();
-      $("chatLog").scrollTop = $("chatLog").scrollHeight;
+      mvScrollLog();
       return;
     }
     // Report card + export trigger (Dec 9, 2026, Concierge v184):
@@ -3460,7 +3538,7 @@
       if (target) { exportPdf(target.text, target.btn || null); }
       else { addMsg("bot", "There is no report in this conversation to export yet - ask for the report first, and it will come as a card with its PDF."); }
     }
-    $("chatLog").scrollTop = $("chatLog").scrollHeight;
+    mvScrollLog();
   }
   let pendingAtt = null; // { mime, data (base64), name, kind, previewUrl }
   let pendingIntake = null; // staged intake_id awaiting a "file it"
@@ -3954,7 +4032,7 @@ async function buildReportPdf(PDFLib, rawText, subtitle) {
       const d = addMsg("bot", "");
       d.innerHTML = 'Your PDF is ready: <a href="' + url + '" target="_blank" rel="noopener">Open the report (PDF)</a>';
       addShareBtn(d, url);
-      $("chatLog").scrollTop = $("chatLog").scrollHeight;
+      mvScrollLog();
     } catch (e) {
       addMsg("bot", "The PDF did not render this time - try again in a moment.");
     }
@@ -4387,7 +4465,7 @@ async function buildReportPdf(PDFLib, rawText, subtitle) {
       note.textContent = "The lead sheet did not build this time - try again in a moment.";
       hostEl.appendChild(note);
     }
-    $("chatLog").scrollTop = $("chatLog").scrollHeight;
+    mvScrollLog();
   }
 
   // ---- v190 streaming client (Dec 10, 2026) -------------------------
@@ -4587,8 +4665,11 @@ async function buildReportPdf(PDFLib, rawText, subtitle) {
       const log = $("chatLog");
       // Auto-scroll only if the reader is already near the bottom of
       // the short log - never yank someone who scrolled up to re-read.
+      // Dec 13, 2026 (Basis build): the log no longer scrolls
+      // inside its card, so "near the bottom" is the page's own
+      // position now, not the log's.
       const nearBottom = !log
-        || (log.scrollHeight - log.scrollTop - log.clientHeight < 90);
+        || (document.documentElement.scrollHeight - window.innerHeight - window.scrollY < 120);
       const shownText = cardBuf
         ? (text ? text.replace(/\s+$/, "") + "\n\n" + cardBuf : cardBuf)
         : text;
@@ -4597,7 +4678,7 @@ async function buildReportPdf(PDFLib, rawText, subtitle) {
       if (statusText) html += '<div class="stream-status">' + escT(statusText) + "</div>";
       if (noteText) html += '<div class="stream-note">' + escT(noteText) + "</div>";
       if (html) el.innerHTML = html;
-      if (log && nearBottom) log.scrollTop = log.scrollHeight;
+      if (log && nearBottom) mvScrollLog();
     }
     function scheduleRender() {
       if (!renderTimer) renderTimer = setTimeout(renderNow, 80);
