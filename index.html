@@ -710,7 +710,7 @@
       <div id="wireList"></div>
       <div id="wireMore"></div>
       <div id="wireSentinel" style="height:1px"></div>
-      <div class="dropbox">
+      <div class="dropbox" id="dropBox" hidden>
         <div style="display:flex; gap:8px">
           <input type="url" id="dropUrl" placeholder="Drop a document link - a release, a filing, a notice" style="flex:1; margin:0">
           <select id="dropCat">
@@ -1548,6 +1548,60 @@
       "<a class='doc' href='" + esc(w.url) + "' target='_blank' rel='noopener'>Document -&gt;</a></div>" +
     "</div>";
   }
+  /* FRONT-ROW-CLIENT-BRANCH-BEGIN - Front Row client read path
+     (Dec 16, 2026): client logins read Front Row only through the
+     front_row_client_stories RPC, which returns the eight public
+     fields and nothing else. Mode is resolved once per signed-in
+     user through front_row_is_house; only a RESOLVED result is
+     cached - an error renders the client path for that load and the
+     next load re-resolves. The cache is keyed by user id and the app
+     reloads on sign-out, so a mode never crosses users. Load more
+     pages in wireListMode - the mode the list on screen was first
+     rendered with - and never re-resolves mid-list. The RPC returns
+     category already mapped to its client label; the client renderer
+     prints it upper-cased, as the house screen prints its labels. */
+  let wireMode = null;
+  let wireModeUser = null;
+  let wireListMode = null;
+  let wireSeen = new Set();
+  async function resolveWireMode() {
+    const { data: sess } = await sb.auth.getSession();
+    const uid = sess && sess.session && sess.session.user ? sess.session.user.id : null;
+    if (!uid) return "client";
+    if (wireMode && wireModeUser === uid) return wireMode;
+    const { data, error } = await sb.rpc("front_row_is_house");
+    if (error || typeof data !== "boolean") return "client";
+    wireMode = data ? "house" : "client";
+    wireModeUser = uid;
+    return wireMode;
+  }
+  function wireItemClient(w) {
+    const cat = w.category ? w.category.toUpperCase() : "";
+    const dt = wireAge(w.published_at);
+    const illus = w.illustration_url ? "<div class='fr-illus'><img src='" + esc(w.illustration_url) + "' alt='' loading='lazy'></div>" : "";
+    return "<div class='fr-item'>" +
+      illus +
+      (cat ? "<div class='fr-cat'>" + esc(cat) + "</div>" : "") +
+      "<div class='fr-head'><a href='" + esc(w.document_url) + "' target='_blank' rel='noopener'>" + esc(w.headline) + "</a></div>" +
+      (w.standfirst ? "<div class='fr-stand'>" + esc(w.standfirst) + "</div>" : "") +
+      "<div class='fr-src'><span class='nm'>" + esc(wireSource(w)) + "</span>" +
+      (dt ? "<span class='dt'>" + esc(dt) + "</span>" : "") +
+      "<a class='doc' href='" + esc(w.document_url) + "' target='_blank' rel='noopener'>Document -&gt;</a></div>" +
+    "</div>";
+  }
+  function wireFetchPageClient() {
+    return sb.rpc("front_row_client_stories", { p_limit: WIRE_PAGE, p_offset: wireOffset });
+  }
+  function wireClientTake(rows) {
+    const out = [];
+    for (const w of rows) {
+      if (wireSeen.has(w.document_url)) continue;
+      wireSeen.add(w.document_url);
+      out.push(w);
+    }
+    return out;
+  }
+  /* FRONT-ROW-CLIENT-BRANCH-END */
   function wireFetchPage() {
     return sb.from("clean_feed")
       .select("source_kind, source_name, title, display_headline, dek, url, category, published_at, fetched_at, sort_at, body_text, illustration_url")
@@ -1575,14 +1629,16 @@
     wireBusy = true;
     const btn = $("wireMoreBtn");
     if (btn) { btn.textContent = "Reading older documents..."; btn.disabled = true; }
-    const { data, error } = await wireFetchPage();
+    const mode = wireListMode || wireMode || await resolveWireMode();
+    const { data, error } = await (mode === "client" ? wireFetchPageClient() : wireFetchPage());
     wireBusy = false;
     if (error || !data) {
       if (btn) { btn.textContent = "The feed could not be read - tap to retry"; btn.disabled = false; }
       return;
     }
     if (data.length) {
-      $("wireList").insertAdjacentHTML("beforeend", data.map(wireItem).join(""));
+      const html = mode === "client" ? wireClientTake(data).map(wireItemClient).join("") : data.map(wireItem).join("");
+      if (html) $("wireList").insertAdjacentHTML("beforeend", html);
       wireOffset += data.length;
     }
     renderWireMore(data.length);
@@ -1619,6 +1675,28 @@
     const { data: sess } = await sb.auth.getSession();
     if (!sess || !sess.session) {
       list.innerHTML = "<div class='muted' style='padding-top:8px'>Sign in again to read the wire - your session has lapsed.</div>";
+      return;
+    }
+    const wireModeNow = await resolveWireMode();
+    wireListMode = wireModeNow;
+    const dropBoxEl = $("dropBox");
+    if (dropBoxEl) dropBoxEl.hidden = wireModeNow !== "house";
+    if (wireModeNow === "client") {
+      wireSeen = new Set();
+      const { data, error } = await wireFetchPageClient();
+      if (error) {
+        list.innerHTML = "<div class='muted' style='padding-top:8px'>The feed could not be read just now - close and reopen Front Row to retry.</div>";
+        return;
+      }
+      if (!data || !data.length) {
+        list.innerHTML = "<div class='muted' style='padding-top:8px'>The feed is quiet - nothing pulled yet.</div>";
+        return;
+      }
+      list.innerHTML = wireClientTake(data).map(wireItemClient).join("");
+      wireOffset = data.length;
+      renderWireMore(data.length);
+      wireArmScroll();
+      setTimeout(wireAutoCheck, 50);
       return;
     }
     const { data, error } = await wireFetchPage();
