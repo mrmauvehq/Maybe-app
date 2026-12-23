@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Paid test - six questions</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<style>
+  body { font-family: -apple-system, system-ui, sans-serif; margin: 16px; color: #1c1a1e; background: #faf8fa; }
+  h1 { font-size: 19px; margin: 4px 0 2px; }
+  .sub { color: #6b6570; font-size: 13px; margin-bottom: 14px; }
+  #who { font-size: 14px; padding: 10px 12px; background: #efe9f2; border-radius: 8px; margin-bottom: 16px; }
+  .slot { background: #fff; border: 1px solid #ddd5e0; border-radius: 10px; padding: 12px; margin-bottom: 14px; }
+  .slot h2 { font-size: 15px; margin: 0 0 2px; }
+  .slot .hint { font-size: 12.5px; color: #6b6570; margin-bottom: 8px; }
+  textarea, input[type="text"], input[type="file"] { width: 100%; box-sizing: border-box; font-size: 15px; padding: 9px; border: 1px solid #c9c0cf; border-radius: 8px; margin-bottom: 8px; background: #fff; }
+  textarea { min-height: 64px; }
+  button { font-size: 15px; padding: 10px 16px; border: 0; border-radius: 8px; background: #6d2e46; color: #fff; }
+  button[disabled] { background: #b9aebc; }
+  .status { font-size: 13px; color: #6b6570; margin-top: 8px; min-height: 16px; }
+  .answer { white-space: pre-wrap; font-size: 14.5px; background: #f6f2f7; border-radius: 8px; padding: 10px; margin-top: 8px; display: none; }
+  .rid { font-size: 12px; color: #6b6570; word-break: break-all; margin-top: 6px; display: none; }
+</style>
+</head>
+<body>
+<h1>Paid test - six questions</h1>
+<div class="sub">Work through the boxes in order. Paste the question, press its button, wait for the answer and the request id under it - then wait until you are told to go on to the next one before pressing anything else.</div>
+<div id="who">Reading your sign-in...</div>
+
+<div class="slot" id="slot1">
+  <h2>Question 1</h2>
+  <div class="hint">A normal question, first login.</div>
+  <textarea id="q1" placeholder="Paste question 1 here"></textarea>
+  <button id="b1">Send question 1</button>
+  <div class="status" id="s1"></div>
+  <div class="answer" id="a1"></div>
+  <div class="rid" id="r1"></div>
+</div>
+
+<div class="slot" id="slot2">
+  <h2>Question 2</h2>
+  <div class="hint">Question 1 again, word for word, sent with question 1's own request id. Send this one straight after question 1. The button wakes up once question 1 has been sent.</div>
+  <textarea id="q2" placeholder="Paste question 1 again here, word for word"></textarea>
+  <button id="b2" disabled>Send again - same request id as question 1</button>
+  <div class="status" id="s2"></div>
+  <div class="answer" id="a2"></div>
+  <div class="rid" id="r2"></div>
+</div>
+
+<div class="slot" id="slot3">
+  <h2>Question 3</h2>
+  <div class="hint">The named-document question, first login.</div>
+  <textarea id="q3" placeholder="Paste question 3 here"></textarea>
+  <button id="b3">Send question 3</button>
+  <div class="status" id="s3"></div>
+  <div class="answer" id="a3"></div>
+  <div class="rid" id="r3"></div>
+</div>
+
+<div class="slot" id="slot4">
+  <h2>Question 4</h2>
+  <div class="hint">The web-check question, first login.</div>
+  <textarea id="q4" placeholder="Paste question 4 here"></textarea>
+  <button id="b4">Send question 4</button>
+  <div class="status" id="s4"></div>
+  <div class="answer" id="a4"></div>
+  <div class="rid" id="r4"></div>
+</div>
+
+<div class="slot" id="slot5">
+  <h2>Question 5</h2>
+  <div class="hint">The PDF question, first login. Pick the test PDF with the file box, then press the one button: it uploads the file into the vault first, then sends it. There is nothing to type. If the upload fails, nothing is sent.</div>
+  <input type="file" id="f5" accept="application/pdf">
+  <button id="b5">Upload the PDF and send it</button>
+  <div class="status" id="s5"></div>
+  <div class="answer" id="a5"></div>
+  <div class="rid" id="r5"></div>
+</div>
+
+<div class="slot" id="slot6">
+  <h2>Question 6</h2>
+  <div class="hint">Second login. Sign out, sign in with the second login, open this page again, then send this one.</div>
+  <textarea id="q6" placeholder="Paste question 6 here"></textarea>
+  <button id="b6">Send question 6</button>
+  <div class="status" id="s6"></div>
+  <div class="answer" id="a6"></div>
+  <div class="rid" id="r6"></div>
+</div>
+
+<script>
+  // This page is a one-off test page. It is written as if strangers
+  // will read it, because they can: it holds no real question, no
+  // request id, no brand id, no supplier name and no price. Every
+  // question is pasted in by hand at test time.
+  //
+  // It talks to one side endpoint only, never to the live one, and
+  // it signs its calls the way the app's own pages do: the client
+  // library reads the session the browser already has. This page
+  // never reads, shows, copies or stores any token itself.
+  // (Question 1's request id is kept in the tab's session storage
+  // so a reload does not lose it. A request id is not a secret,
+  // and session storage goes when the tab closes.)
+  const SB_URL = "https://fkehodlaxbdtpeifkzcg.supabase.co";
+  const SB_ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZrZWhvZGxheGJkdHBlaWZremNnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3MjkzNjQsImV4cCI6MjExMTMwNTM2NH0.YOaeb58PqQPUgLfEeg4dghO_kz_JR_bON3O38dL3p2A";
+  const SIDE_FN = "concierge-r6test";
+  const Q1_ID_KEY = "r6test.q1RequestId";
+  const sb = window.supabase.createClient(SB_URL, SB_ANON);
+  const $ = id => document.getElementById(id);
+  const state = { q1RequestId: null };
+
+  function newRequestId() {
+    return (crypto.randomUUID ? crypto.randomUUID()
+      : String(Date.now()) + "-" + Math.random().toString(16).slice(2));
+  }
+  async function signedIn() {
+    try {
+      const { data } = await sb.auth.getSession();
+      return !!(data && data.session);
+    } catch (e) { return false; }
+  }
+  async function showWho() {
+    const box = $("who");
+    try {
+      const { data } = await sb.auth.getSession();
+      if (data && data.session && data.session.user) {
+        box.textContent = "Signed in as: " + (data.session.user.email || "signed in");
+      } else {
+        box.textContent = "Not signed in on this browser. Sign in on the app first, then reload this page.";
+      }
+    } catch (e) {
+      box.textContent = "Could not read the sign-in on this browser. Sign in on the app first, then reload this page.";
+    }
+  }
+  // If a call's reply is not in the response, the finished answer
+  // lands in the mailbox under the same request id - the app reads
+  // it the same way. Poll briefly, then give up with the id shown.
+  async function mailboxReply(requestId) {
+    for (let i = 0; i < 30; i++) {
+      try {
+        const { data: rows } = await sb.from("concierge_mailbox")
+          .select("status, reply").eq("request_id", requestId).limit(1);
+        const row = rows && rows[0];
+        if (row && row.status === "done" && row.reply) return row.reply;
+      } catch (e) {}
+      await new Promise(r => setTimeout(r, 5000));
+    }
+    return null;
+  }
+  // One send. A refusal or an error is NOT shown as an answer:
+  // the status says "Mauve could not answer" so it is plain that
+  // the test stops here. And once a send has been made, the
+  // button stays off - a second tap cannot send a second
+  // paid question.
+  async function runSlot(n, body, requestId) {
+    const st = $("s" + n), ans = $("a" + n), rid = $("r" + n), btn = $("b" + n);
+    btn.disabled = true;
+    st.textContent = "Sending...";
+    ans.style.display = "none";
+    rid.style.display = "block";
+    rid.textContent = "Request id: " + requestId;
+    let reply = null, errText = null;
+    try {
+      const r = await sb.functions.invoke(SIDE_FN, { body });
+      if (r.data && r.data.reply) {
+        reply = r.data.reply;
+      } else if (r.data && r.data.error) {
+        errText = String(r.data.error);
+      } else if (r.error) {
+        reply = await mailboxReply(requestId);
+        if (!reply) errText = "The call did not return an answer here.";
+      } else {
+        reply = await mailboxReply(requestId);
+        if (!reply) errText = "No answer came back.";
+      }
+    } catch (e) {
+      reply = await mailboxReply(requestId);
+      if (!reply) errText = "The call failed.";
+    }
+    if (reply) {
+      ans.textContent = reply;
+      ans.style.display = "block";
+      st.textContent = "Answer received.";
+    } else {
+      st.textContent = "Mauve could not answer." + (errText ? " What came back: " + errText : "")
+        + " Stop here, note the request id above, and tell the person running the test before pressing anything else.";
+    }
+    return { reply, errText };
+  }
+  async function sendChat(n) {
+    const text = $("q" + n).value.trim();
+    const st = $("s" + n);
+    if (!text) { st.textContent = "Paste the question first."; return null; }
+    if (!(await signedIn())) { st.textContent = "Not signed in - sign in on the app first, then reload this page. Nothing was sent."; return null; }
+    const requestId = newRequestId();
+    const body = { message: text, history: [], request_id: requestId, presentation: 1 };
+    const r = await runSlot(n, body, requestId);
+    return { reply: r.reply, errText: r.errText, requestId };
+  }
+  async function sendRepeat() {
+    const n = 2, st = $("s2");
+    const text = $("q2").value.trim();
+    if (!state.q1RequestId) { st.textContent = "Send question 1 first - this button reuses its request id."; return; }
+    if (!text) { st.textContent = "Paste question 1 again first, word for word."; return; }
+    if (!(await signedIn())) { st.textContent = "Not signed in - sign in on the app first, then reload this page. Nothing was sent."; return; }
+    const body = { message: text, history: [], request_id: state.q1RequestId, presentation: 1 };
+    await runSlot(n, body, state.q1RequestId);
+  }
+  // The PDF goes up from THIS page, never from the app: one button
+  // uploads the picked file into the vault inbox with the page's
+  // own client, then calls the side function with the intake body
+  // - the same upload call and body the app builds. No file name
+  // is typed. If the upload fails, nothing is sent.
+  async function sendIntake() {
+    const n = 5, st = $("s5"), btn = $("b5");
+    const file = $("f5").files && $("f5").files[0];
+    if (!file) { st.textContent = "Pick the PDF file first, with the file box above. Nothing was sent."; return; }
+    if (!(await signedIn())) { st.textContent = "Not signed in - sign in on the app first, then reload this page. Nothing was sent."; return; }
+    st.textContent = "Finding the vault...";
+    let brandId = null;
+    try {
+      const { data: mem } = await sb.from("brand_members").select("brand_id").limit(1);
+      if (mem && mem.length) brandId = mem[0].brand_id;
+    } catch (e) {}
+    if (!brandId) { st.textContent = "Could not find the vault for this sign-in. Nothing was sent."; return; }
+    const path = brandId + "/ledger/inbox/" + file.name;
+    btn.disabled = true;
+    st.textContent = "Uploading the file into the vault...";
+    let upErr = null;
+    try {
+      const up = await sb.storage.from("vault-files").upload(path, file, { contentType: "application/pdf", upsert: true });
+      if (up.error) upErr = up.error.message || "the upload was refused";
+    } catch (e) { upErr = "the upload failed"; }
+    if (upErr) {
+      st.textContent = "The file did not upload (" + upErr + "). Nothing was sent. Stop here and tell the person running the test.";
+      btn.disabled = false;
+      return;
+    }
+    const requestId = newRequestId();
+    const body = {
+      message: "File this document.",
+      action: "intake_stage",
+      storage_path: path,
+      request_id: requestId,
+      presentation: 1
+    };
+    await runSlot(n, body, requestId);
+  }
+  function armRepeat() {
+    if (!state.q1RequestId) return;
+    $("b2").disabled = false;
+    $("s2").textContent = "Ready: this button will reuse question 1's request id - " + state.q1RequestId;
+  }
+  $("b1").addEventListener("click", async () => {
+    const r = await sendChat(1);
+    if (r && r.requestId) {
+      state.q1RequestId = r.requestId;
+      try { sessionStorage.setItem(Q1_ID_KEY, r.requestId); } catch (e) {}
+      armRepeat();
+    }
+  });
+  $("b2").addEventListener("click", () => sendRepeat());
+  $("b3").addEventListener("click", () => sendChat(3));
+  $("b4").addEventListener("click", () => sendChat(4));
+  $("b5").addEventListener("click", () => sendIntake());
+  $("b6").addEventListener("click", () => sendChat(6));
+  // A reload (a phone switching apps can cause one) must not lose
+  // question 1's request id: it is kept in the tab's session
+  // storage and picked up again here.
+  try {
+    const saved = sessionStorage.getItem(Q1_ID_KEY);
+    if (saved) { state.q1RequestId = saved; armRepeat(); }
+  } catch (e) {}
+  showWho();
+</script>
+</body>
+</html>
