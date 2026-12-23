@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Mauve - Closing Questions</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  body { font-family: -apple-system, system-ui, sans-serif; margin: 0; background: #faf8fc; color: #1c1a22; }
+  #bar { position: fixed; top: 0; left: 0; right: 0; background: #b3122e; color: #fff; text-align: center; font-weight: 700; letter-spacing: .08em; padding: 10px; z-index: 10; }
+  main { max-width: 720px; margin: 70px auto 40px; padding: 0 16px; }
+  #auth, #chat { background: #fff; border: 1px solid #e3ddf0; border-radius: 12px; padding: 16px; }
+  input, textarea { width: 100%; box-sizing: border-box; padding: 10px; margin: 6px 0; border: 1px solid #cbbfe0; border-radius: 8px; font: inherit; }
+  button { background: #5b2ea6; color: #fff; border: 0; border-radius: 8px; padding: 10px 16px; font: inherit; cursor: pointer; }
+  .turn { margin: 14px 0; }
+  .q { font-weight: 600; }
+  .a { white-space: pre-wrap; background: #f4f0fa; border-radius: 8px; padding: 10px; margin-top: 6px; }
+  .card { border: 1px solid #5b2ea6; border-radius: 8px; padding: 10px; margin-top: 8px; background: #fff; white-space: normal; }
+  .muted { color: #6b6580; font-size: 13px; }
+  .pick { background: #fff; color: #5b2ea6; border: 1px solid #5b2ea6; margin: 4px 6px 0 0; }
+  .pick.on { background: #5b2ea6; color: #fff; }
+  textarea { font-size: 13px; }
+</style>
+</head>
+<body>
+<div id="bar">CLOSING QUESTIONS - 6</div>
+<main>
+  <div id="auth">
+    <div class="q">Sign in</div>
+    <input id="email" type="email" placeholder="Email" autocomplete="username">
+    <input id="password" type="password" placeholder="Password" autocomplete="current-password">
+    <button id="signin">Sign in</button>
+    <div id="authmsg" class="muted"></div>
+  </div>
+  <div id="chat" style="display:none">
+    <button id="start">Start the test</button>
+    <div id="status" class="muted" style="margin:10px 0"></div>
+    <div id="out"></div>
+  </div>
+</main>
+<script>
+// One press asks three pairs of questions, once each, to the
+// simpler version only. A finished question is never asked again.
+// It stops by itself if two questions in a row fail.
+const SUPABASE_URL = "https://fkehodlaxbdtpeifkzcg.supabase.co";
+const SUPABASE_ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZrZWhvZGxheGJkdHBlaWZremNnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3MjkzNjQsImV4cCI6MjExMTMwNTM2NH0.YOaeb58PqQPUgLfEeg4dghO_kz_JR_bON3O38dL3p2A";
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON);
+const $ = (id) => document.getElementById(id);
+const PAIRS = [
+  ["Which stores in Miami would suit Qolagio, and why?", "Is The Webster in Bal Harbour open?"],
+  ["What do shoes cost at Leffot, and what do trousers cost at The Armoury in New York?", "And what do we know about Liberty's prices in London?"],
+  ["Which stores in Chicago would suit Qolagio, and why?", "Then which stores in Boston would you start with?"],
+];
+const ORDER = PAIRS.map(() => ["T1"]);
+const KEY = "mauve-closing-test-1";
+let state = null;
+try { state = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { state = null; }
+if (!state) state = { answers: {} };
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* the page still works until it is closed */ } };
+const steps = [];
+PAIRS.forEach((p, i) => ORDER[i].forEach((v) => p.forEach((q, k) => steps.push({ id: i + "-" + v + "-" + k, i, v, k, q }))));
+
+// The same plain layout for both: labels, cards and hidden lines out.
+function plain(t) {
+  let s = String(t || "").split("[[simple-card]]")[0];
+  const meta = s.search(/\[\[\s*mauve[-_](?:meta|basis)\b/i);
+  if (meta >= 0) s = s.slice(0, meta);
+  return s.replace(/\[\[[^\]]*\]\]/g, "").replace(/\*\*/g, "").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+async function ask(step) {
+  const first = step.k === 1 ? state.answers[step.i + "-" + step.v + "-0"] : null;
+  const history = first ? [{ role: "user", text: PAIRS[step.i][0] }, { role: "model", text: first.raw.split("\n\n[[simple-card]]")[0] }] : [];
+  const id = crypto.randomUUID();
+  const body = { message: step.q, history, request_id: id, presentation: 1 };
+  if (step.v !== "L") body.prev_request_id = first ? first.id : null;
+  const t0 = Date.now();
+  let raw = "", failed = false;
+  try {
+    const { data, error } = await sb.functions.invoke(step.v === "L" ? "concierge" : "concierge-simple", { body });
+    if (!error && data && data.reply) raw = data.reply;
+  } catch (e) { /* the stored reply is read below */ }
+  const ms = Date.now() - t0;
+  // The connection can drop while the answer is still made. Read the
+  // stored reply; never send the same question again.
+  for (let n = 0; n < 40 && !raw; n++) {
+    await new Promise((r) => setTimeout(r, 2000));
+    const { data: row } = await sb.from("concierge_mailbox").select("status, reply").eq("request_id", id).maybeSingle();
+    if (row && row.reply && (row.status === "done" || row.status === "error")) raw = row.reply;
+  }
+  if (!raw) failed = true;
+  return { id, ms, raw: raw || "(no answer came back)", failed };
+}
+let running = false;
+async function run() {
+  if (running) return;
+  running = true; $("start").style.display = "none";
+  let lock = null;
+  try { lock = await navigator.wakeLock.request("screen"); } catch (e) { /* keep the phone awake by hand */ }
+  let bad = 0;
+  for (const [n, step] of steps.entries()) {
+    if (state.answers[step.id]) continue;
+    const before = state.answers[step.i + "-" + step.v + "-0"];
+    if (step.k === 1 && before && before.failed) { state.answers[step.id] = { id: "", ms: 0, raw: "(not asked: the first question failed)", failed: true }; save(); continue; }
+    $("status").textContent = "Question " + (n + 1) + " of " + steps.length + ". Keep this page open.";
+    const a = await ask(step);
+    state.answers[step.id] = a; save();
+    bad = a.failed ? bad + 1 : 0;
+    if (bad >= 2) { $("status").textContent = "Stopped: two questions in a row got no answer. Send Claude a screenshot. Nothing more will be asked."; running = false; return; }
+  }
+  try { if (lock) await lock.release(); } catch (e) {}
+  running = false; show();
+}
+function show() {
+  $("start").style.display = "none";
+  $("status").textContent = "All asked. Copy the results at the bottom and send them to Claude and Gia.";
+  const out = $("out"); out.innerHTML = "";
+  const lines = ["CLOSING QUESTIONS", ""];
+  PAIRS.forEach((p, i) => p.forEach((q, k) => {
+    const r = state.answers[i + "-T1-" + k];
+    const box = document.createElement("div"); box.className = "turn";
+    const h = document.createElement("div"); h.className = "q"; h.textContent = (i * 2 + k + 1) + ". " + q; box.appendChild(h);
+    const a = document.createElement("div"); a.className = "a"; a.textContent = plain(r.raw); box.appendChild(a);
+    out.appendChild(box);
+    lines.push((i * 2 + k + 1) + ". " + (r.ms / 1000).toFixed(1) + "s " + r.id);
+  }));
+  const t = document.createElement("textarea"); t.rows = 14; t.readOnly = true; t.value = lines.join("\n"); out.appendChild(t);
+  const c = document.createElement("button"); c.textContent = "Copy the results"; c.onclick = async () => { try { await navigator.clipboard.writeText(t.value); c.textContent = "Copied"; } catch (e) { t.focus(); t.select(); } }; out.appendChild(c);
+}
+function open_() {
+  $("auth").style.display = "none"; $("chat").style.display = "block";
+  const n = steps.filter((s) => state.answers[s.id]).length;
+  if (n === steps.length) return show();
+  $("start").textContent = n ? "Carry on from question " + (n + 1) : "Start the test";
+}
+$("start").onclick = run;
+$("signin").onclick = async () => {
+  const { error } = await sb.auth.signInWithPassword({ email: $("email").value.trim(), password: $("password").value });
+  if (error) { $("authmsg").textContent = error.message; return; }
+  open_();
+};
+</script>
+</body>
+</html>
