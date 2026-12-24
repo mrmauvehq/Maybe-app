@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mauve - Ask (test page)</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  body { font-family: -apple-system, system-ui, sans-serif; margin: 0; background: #faf8fc; color: #1c1a22; }
+  #bar { position: fixed; top: 0; left: 0; right: 0; background: #b3122e; color: #fff; text-align: center; font-weight: 700; letter-spacing: .08em; padding: 10px; z-index: 10; }
+  main { max-width: 720px; margin: 70px auto 40px; padding: 0 16px; }
+  #auth, #chat { background: #fff; border: 1px solid #e3ddf0; border-radius: 12px; padding: 16px; }
+  input, textarea { width: 100%; box-sizing: border-box; padding: 10px; margin: 6px 0; border: 1px solid #cbbfe0; border-radius: 8px; font: inherit; }
+  button { background: #5b2ea6; color: #fff; border: 0; border-radius: 8px; padding: 10px 16px; font: inherit; cursor: pointer; }
+  .turn { margin: 14px 0; }
+  .q { font-weight: 600; }
+  .a { white-space: pre-wrap; background: #f4f0fa; border-radius: 8px; padding: 10px; margin-top: 6px; }
+  .card { border: 1px solid #5b2ea6; border-radius: 8px; padding: 10px; margin-top: 8px; background: #fff; white-space: normal; }
+  .muted { color: #6b6580; font-size: 13px; }
+</style>
+</head>
+<body>
+<div id="bar">TEST PAGE - ASK THE NEW VERSION</div>
+<main>
+  <div id="auth">
+    <div class="q">Sign in</div>
+    <input id="email" type="email" placeholder="Email" autocomplete="username">
+    <input id="password" type="password" placeholder="Password" autocomplete="current-password">
+    <button id="signin">Sign in</button>
+    <div id="authmsg" class="muted"></div>
+  </div>
+  <div id="chat" style="display:none">
+    <div id="turns"></div>
+    <textarea id="q" rows="3" placeholder="Ask about stores or your business..."></textarea>
+    <button id="send">Ask</button>
+    <button id="newchat" style="background:#8a7ca8">New conversation</button>
+    <div id="status" class="muted"></div>
+  </div>
+</main>
+<script>
+const SUPABASE_URL = "https://fkehodlaxbdtpeifkzcg.supabase.co";
+const SUPABASE_ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZrZWhvZGxheGJkdHBlaWZremNnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3MjkzNjQsImV4cCI6MjExMTMwNTM2NH0.YOaeb58PqQPUgLfEeg4dghO_kz_JR_bON3O38dL3p2A";
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON);
+let history = [];
+let prevRequestId = null;
+
+document.getElementById("signin").onclick = async () => {
+  const email = document.getElementById("email").value.trim();
+  const password = document.getElementById("password").value;
+  const { error } = await sb.auth.signInWithPassword({ email, password });
+  if (error) { document.getElementById("authmsg").textContent = error.message; return; }
+  document.getElementById("auth").style.display = "none";
+  document.getElementById("chat").style.display = "block";
+};
+document.getElementById("newchat").onclick = () => {
+  history = []; prevRequestId = null;
+  document.getElementById("turns").innerHTML = "";
+  document.getElementById("status").textContent = "New conversation.";
+};
+// Links in the sources open; everything else stays plain text.
+function linked(text) {
+  const box = document.createElement("div");
+  for (const part of text.split(/(https:\/\/[^\s]+)/)) {
+    if (part.startsWith("https://")) {
+      const a = document.createElement("a");
+      a.href = part; a.textContent = part; a.target = "_blank"; a.rel = "noopener noreferrer"; a.style.wordBreak = "break-all";
+      box.appendChild(a);
+    } else box.appendChild(document.createTextNode(part));
+  }
+  return box;
+}
+function renderReply(text) {
+  const marker = "\n\n[[simple-card]]";
+  const i = text.indexOf(marker);
+  if (i < 0) return linked(text);
+  const card = JSON.parse(text.slice(i + marker.length));
+  const div = document.createElement("div");
+  div.className = "card";
+  div.textContent = card.name + " - " + card.city + "\n" + card.address + "\n" + card.price;
+  const wrap = linked(text.slice(0, i));
+  const out = document.createElement("div");
+  out.appendChild(wrap); out.appendChild(div);
+  return out;
+}
+document.getElementById("send").onclick = async () => {
+  const q = document.getElementById("q").value.trim();
+  if (!q) return;
+  document.getElementById("q").value = "";
+  const turns = document.getElementById("turns");
+  const t = document.createElement("div"); t.className = "turn";
+  const qd = document.createElement("div"); qd.className = "q"; qd.textContent = q; t.appendChild(qd);
+  const ad = document.createElement("div"); ad.className = "a"; ad.textContent = "Working..."; t.appendChild(ad);
+  turns.appendChild(t);
+  const requestId = crypto.randomUUID();
+  const { data, error } = await sb.functions.invoke("concierge-simple", {
+    body: { message: q, history: history, request_id: requestId, prev_request_id: prevRequestId, presentation: 1 },
+  });
+  let reply = null;
+  if (!error && data && data.reply) reply = data.reply;
+  if (!reply) {
+    // read the stored reply back from the mailbox, as the app does
+    for (let i = 0; i < 20 && !reply; i++) {
+      const { data: rows } = await sb.from("concierge_mailbox").select("status, reply").eq("request_id", requestId).maybeSingle();
+      if (rows && rows.status === "done" && rows.reply) reply = rows.reply;
+      else await new Promise((r) => setTimeout(r, 1500));
+    }
+  }
+  if (!reply) { ad.textContent = "No answer came back."; return; }
+  const rendered = renderReply(reply);
+  if (typeof rendered === "string") ad.textContent = rendered; else { ad.textContent = ""; ad.appendChild(rendered); }
+  history.push({ role: "user", text: q });
+  history.push({ role: "assistant", text: reply.split("\n\n[[simple-card]]")[0] });
+  prevRequestId = requestId;
+};
+</script>
+</body>
+</html>
