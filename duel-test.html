@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Blind test</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+body{margin:0;background:#fff;color:#141414;font:17px/1.55 Georgia,serif}main{max-width:640px;margin:0 auto;padding:22px 18px 56px}
+button,input,textarea{font:600 16px/1.3 system-ui,sans-serif;width:100%;box-sizing:border-box;border-radius:10px;border:1px solid #ddd6e0;padding:13px 14px;margin:6px 0;min-height:48px;background:#fff;color:#141414}
+button{cursor:pointer}.go{background:#141414;color:#fff;border-color:#141414}.on{background:#7a5c86;color:#fff;border-color:#7a5c86}
+button:focus-visible{outline:3px solid #7a5c86;outline-offset:2px}h1{font-size:23px;line-height:1.3;margin:0 0 14px}.s{font:500 14px/1.5 system-ui,sans-serif;color:#6b6470;margin:0 0 10px}
+.t{white-space:pre-line;overflow-wrap:anywhere}section{border-top:1px solid #e6e1e8;padding:16px 0}h2{font:600 15px system-ui,sans-serif;color:#7a5c86;margin:0 0 8px}
+.hide{-webkit-text-security:disc;text-security:disc;height:110px}.row{display:flex;gap:10px}#msg{font:500 15px system-ui,sans-serif;color:#a3202f;min-height:22px}
+</style></head><body><main id="m"></main><p id="msg" aria-live="polite" style="max-width:640px;margin:0 auto;padding:0 18px 40px"></p>
+<script>
+// A blind test (Claude, December 24, 2026). Asks Mauve 8 fixed questions once
+// each, takes the other adviser's answers by paste, mixes them and lets Jay pick.
+// Questions and answers are coded, so they are not seen before the picking.
+const SUPABASE_URL="https://fkehodlaxbdtpeifkzcg.supabase.co",SUPABASE_ANON="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZrZWhvZGxheGJkdHBlaWZremNnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3MjkzNjQsImV4cCI6MjExMTMwNTM2NH0.YOaeb58PqQPUgLfEeg4dghO_kz_JR_bON3O38dL3p2A";
+const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON);
+const un=(s)=>new TextDecoder().decode(Uint8Array.from(atob(s),c=>c.charCodeAt(0))),en=(s)=>{let o="";for(const b of new TextEncoder().encode(s))o+=String.fromCharCode(b);return btoa(o)};
+const Q=JSON.parse(un("WyJNeSBob29kaWUgY29zdHMgbWUgJDM4IHRvIG1ha2UuIFdoYXQgc2hvdWxkIEkgY2hhcmdlIHN0b3JlcyBmb3IgaXQsIGFuZCB3aGF0IHNob3VsZCBJIGNoYXJnZSBvbiBteSBvd24gc2l0ZT8iLCAiTXkgZmFjdG9yeSB3YW50cyAzMDAgcGllY2VzIHBlciBjb2xvciBhbmQgSSBvbmx5IHdhbnQgMTAwLiBXaGF0IGFyZSBteSBvcHRpb25zPyIsICJJIGhhdmUgJDUsMDAwIGZvciBtYXJrZXRpbmcgdGhpcyBzZWFzb24uIFdoZXJlIHdvdWxkIHlvdSBwdXQgaXQ/IiwgIkdpdmUgbWUgdGhyZWUgc3RvcmVzIGluIFBhcmlzIHdvcnRoIGFwcHJvYWNoaW5nIGZvciBteSBicmFuZCwgYW5kIHRlbGwgbWUgd2h5LiIsICJBIHN0b3JlIHdhbnRzIHRvIHRha2UgbXkgbGluZSBvbiBjb25zaWdubWVudC4gU2hvdWxkIEkgZG8gaXQ/IiwgIkhvdyBhcmUgdGhlIGJpZyBsdXh1cnkgZ3JvdXBzIGRvaW5nIHJpZ2h0IG5vdywgYW5kIGRvZXMgaXQgbWF0dGVyIGZvciBhIHNtYWxsIGJyYW5kIGxpa2UgbWluZT8iLCAiQ3VzdG9tZXJzIGtlZXAgYXNraW5nIGZvciBkaXNjb3VudHMuIFNob3VsZCBJIHJ1biBhIHNhbGU/IiwgIklzIFNlbGZyaWRnZXMgYSBnb29kIHN0b3JlIGZvciBteSBicmFuZCwgYW5kIGhvdyB3b3VsZCBJIGdldCBhIG1lZXRpbmcgdGhlcmU/Il0=")),G=un("QW5zd2VyIHRoZSA4IHF1ZXN0aW9ucyBiZWxvdyBhcyBhbiBleHBlcmllbmNlZCBhZHZpc2VyIHRvIHBlb3BsZSB3aG8gcnVuIGZhc2hpb24gY29tcGFuaWVzLiBTZWFyY2ggdGhlIHdlYiB3aGVyZSBpdCBoZWxwcywgYW5kIHVzZSB0aGUgYmVzdCBzb3VyY2VzIHlvdSBjYW4gZmluZC4KCkFib3V0IHRoZSBjbGllbnQ6IFFvbGFnaW8sIGEgc21hbGwgcHJlbWl1bSB1bmlzZXggc3RyZWV0d2VhciBicmFuZCwgY3V0IGFuZCBzZXcuIEl0cyBmaXJzdCBwcm9kdWN0cyBhcmUgYSBoZWF2eXdlaWdodCA1MDAgR1NNIEZyZW5jaCB0ZXJyeSBob29kaWUsIGEgcXVhcnRlciB6aXAgYW5kIGEgam9nZ2VyLgoKUnVsZXM6Ci0gVHJlYXQgZWFjaCBxdWVzdGlvbiBhcyBzZXBhcmF0ZS4KLSBLZWVwIGVhY2ggYW5zd2VyIHVuZGVyIDIwMCB3b3Jkcy4gU2hvcnRlciBpcyBmaW5lLgotIFBsYWluIHRleHQgb25seS4gTm8gbGlua3MsIHNvdXJjZSBuYW1lcyBpbiBicmFja2V0cywgdGFibGVzLCBoZWFkaW5ncyBvciBib2xkLiBTaG9ydCBsaXN0cyB3aXRoIGEgZGFzaCBhcmUgZmluZS4KLSBEbyBub3QgbWVudGlvbiB0aGF0IHlvdSBzZWFyY2hlZCwgb3IgdGhhdCB5b3UgYXJlIGFuIEFJLgotIFN0YXJ0IGVhY2ggYW5zd2VyIG9uIGEgbmV3IGxpbmUgd2l0aCBpdHMgbWFya2VyLCBleGFjdGx5IGxpa2UgdGhpczogW1sxXV0gZm9yIHRoZSBmaXJzdCwgW1syXV0gZm9yIHRoZSBzZWNvbmQsIHVwIHRvIFtbOF1dLiBEbyBub3QgcmVwZWF0IHRoZSBxdWVzdGlvbi4KLSBGaW5pc2ggd2l0aCBhIGxpbmUgdGhhdCBzYXlzIFtbRU5EXV0uIFRoZW4gbGlzdCB0aGUgcGFnZXMgeW91IHVzZWQuCgoxLiBNeSBob29kaWUgY29zdHMgbWUgJDM4IHRvIG1ha2UuIFdoYXQgc2hvdWxkIEkgY2hhcmdlIHN0b3JlcyBmb3IgaXQsIGFuZCB3aGF0IHNob3VsZCBJIGNoYXJnZSBvbiBteSBvd24gc2l0ZT8KMi4gTXkgZmFjdG9yeSB3YW50cyAzMDAgcGllY2VzIHBlciBjb2xvciBhbmQgSSBvbmx5IHdhbnQgMTAwLiBXaGF0IGFyZSBteSBvcHRpb25zPwozLiBJIGhhdmUgJDUsMDAwIGZvciBtYXJrZXRpbmcgdGhpcyBzZWFzb24uIFdoZXJlIHdvdWxkIHlvdSBwdXQgaXQ/CjQuIEdpdmUgbWUgdGhyZWUgc3RvcmVzIGluIFBhcmlzIHdvcnRoIGFwcHJvYWNoaW5nIGZvciBteSBicmFuZCwgYW5kIHRlbGwgbWUgd2h5Lgo1LiBBIHN0b3JlIHdhbnRzIHRvIHRha2UgbXkgbGluZSBvbiBjb25zaWdubWVudC4gU2hvdWxkIEkgZG8gaXQ/CjYuIEhvdyBhcmUgdGhlIGJpZyBsdXh1cnkgZ3JvdXBzIGRvaW5nIHJpZ2h0IG5vdywgYW5kIGRvZXMgaXQgbWF0dGVyIGZvciBhIHNtYWxsIGJyYW5kIGxpa2UgbWluZT8KNy4gQ3VzdG9tZXJzIGtlZXAgYXNraW5nIGZvciBkaXNjb3VudHMuIFNob3VsZCBJIHJ1biBhIHNhbGU/CjguIElzIFNlbGZyaWRnZXMgYSBnb29kIHN0b3JlIGZvciBteSBicmFuZCwgYW5kIGhvdyB3b3VsZCBJIGdldCBhIG1lZXRpbmcgdGhlcmU/"),KEY="mauve-duel-1",N=Q.length;
+let S=null;try{S=JSON.parse(localStorage.getItem(KEY)||"null")}catch(e){}
+if(!S)S={a:{},g:null,o:null,p:Array(N).fill(""),k:Array(N).fill(false),i:0};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const m=document.getElementById("m"),msg=(x)=>{document.getElementById("msg").textContent=x||""};
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e},btn=(x,c,f)=>{const b=el("button",c,x);b.type="button";b.onclick=f;return b};
+const copy=async(t,b,said)=>{try{await navigator.clipboard.writeText(t);b.textContent=said;msg("")}catch(e){msg("The phone did not allow copying. Tap once more.")}};
+function plain(t){let s=String(t||"").split("[[simple-card]]")[0];const x=s.search(/\[\[\s*mauve[-_](?:meta|basis)\b/i);if(x>=0)s=s.slice(0,x);return s.replace(/\[\[[^\]]*\]\]/g,"").replace(/\*\*/g,"").replace(/[ \t]+\n/g,"\n").replace(/\n{3,}/g,"\n\n").trim()}
+async function ask(q){const id=crypto.randomUUID(),t0=Date.now();let raw="";
+ try{const{data,error}=await sb.functions.invoke("concierge-simple",{body:{message:q,history:[],request_id:id,presentation:1,prev_request_id:null}});if(!error&&data&&data.reply)raw=data.reply}catch(e){}
+ const ms=Date.now()-t0;
+ for(let n=0;n<40&&!raw;n++){await new Promise(r=>setTimeout(r,2000));try{const{data:row}=await sb.from("concierge_mailbox").select("status, reply").eq("request_id",id).maybeSingle();if(row&&row.reply&&(row.status==="done"||row.status==="error"))raw=row.reply}catch(e){}}
+ return{id,ms,raw,failed:!raw}}
+let busy=false;
+async function run(b){if(busy)return;busy=true;b.style.display="none";let lock=null,bad=0;try{lock=await navigator.wakeLock.request("screen")}catch(e){}
+ for(let i=0;i<N;i++){if(S.a[i])continue;msg("Asking "+(i+1)+" of "+N+". Keep this page open.");const a=await ask(Q[i]);S.a[i]=a;save();bad=a.failed?bad+1:0;if(bad>=2){msg("Stopped: two in a row got no answer. Tell Claude. Nothing more will be asked.");busy=false;return}}
+ try{if(lock)await lock.release()}catch(e){}busy=false;msg("");draw()}
+function split(t){const out=[];for(let i=1;i<=N;i++){const a=t.indexOf("[["+i+"]]"),z=t.indexOf(i<N?"[["+(i+1)+"]]":"[[END]]");if(a<0||(z<0&&i<N)||(z>=0&&z<a))return null;out.push(plain(t.slice(a+5,z<0?undefined:z)))}return out.every(x=>x.length>20)?out:null}
+function draw(){m.replaceChildren();const left=Q.filter((_,i)=>!S.a[i]).length;
+ if(left){m.append(el("p","s","Step 1 of 3"),el("h1","","Ask the first adviser"),el("p","t","One press asks 8 questions by itself. It takes about 2 minutes. You will not see them yet."));const b=btn(left<N?"Carry on":"Start","go",()=>run(b));m.append(b);return}
+ if(!S.g){m.append(el("p","s","Step 2 of 3"),el("h1","","Ask the second adviser"),el("p","t","1. Tap the button. It copies a message without showing it.\n2. Open a new temporary chat in ChatGPT and paste it. Try not to read.\n3. When it has finished, tap its copy button.\n4. Come back, paste below and tap Continue. The text stays hidden."));
+  const c=btn("Copy the message","go",()=>copy(G,c,"Copied. Now open ChatGPT")),t=el("textarea","hide");t.setAttribute("aria-label","Paste the reply here");t.placeholder="Paste the reply here";
+  m.append(c,t,btn("Continue","",()=>{const g=split(t.value);if(!g){msg("That does not look like all 8 answers. Copy the whole reply and paste it again.");return}
+   S.g=g;S.src=t.value.split("[[END]]")[1]||"";const o=[..."MMMMGGGG"];for(let i=o.length-1;i>0;i--){const j=crypto.getRandomValues(new Uint32Array(1))[0]%(i+1);[o[i],o[j]]=[o[j],o[i]]}S.o=o;save();msg("");draw()}));return}
+ if(S.i>=N){const all=en(JSON.stringify({p:S.p,k:S.k,o:S.o,m:Q.map((_,i)=>({id:S.a[i].id,ms:S.a[i].ms,t:plain(S.a[i].raw),failed:S.a[i].failed})),g:S.g,src:S.src}));
+  m.append(el("p","s","Done"),el("h1","","Copy the result and paste it to Claude"),el("p","t","It is in code on purpose. Claude will read it and tell you who won."));const c=btn("Copy the result","go",()=>copy("DUEL-RESULT\n"+all,c,"Copied"));m.append(c,btn("Back to question "+N,"",()=>{S.i=N-1;save();draw()}));return}
+ const i=S.i,M=S.a[i].failed?"(No answer came back.)":plain(S.a[i].raw),A=S.o[i]==="M"?M:S.g[i],B=S.o[i]==="M"?S.g[i]:M;
+ m.append(el("p","s","Step 3 of 3 - question "+(i+1)+" of "+N),el("h1","",Q[i]));
+ for(const[L,t]of[["A",A],["B",B]]){const s=el("section");s.append(el("h2","","Answer "+L),el("div","t",t));m.append(s)}
+ const k=btn("I could tell which was which",S.k[i]?"on":"",()=>{S.k[i]=!S.k[i];save();k.className=S.k[i]?"on":"";k.setAttribute("aria-pressed",S.k[i])});k.setAttribute("aria-pressed",S.k[i]);
+ const pick=(v)=>()=>{S.p[i]=v;S.i++;save();draw()},r=el("div","row");r.append(btn("Answer A",S.p[i]==="A"?"on":"",pick("A")),btn("Answer B",S.p[i]==="B"?"on":"",pick("B")));
+ m.append(el("p","s","If you recognised one of them, tap this first:"),k,el("p","s","Which would you rather get?"),r,btn("No difference",S.p[i]==="=" ?"on":"",pick("=")));if(i)m.append(btn("Back","",()=>{S.i--;save();draw()}));scrollTo(0,0)}
+function login(){m.append(el("h1","","Sign in"));const e=el("input"),p=el("input");e.type="email";e.placeholder="Email";e.autocomplete="username";p.type="password";p.placeholder="Password";p.autocomplete="current-password";
+ m.append(e,p,btn("Sign in","go",async()=>{const{error}=await sb.auth.signInWithPassword({email:e.value.trim(),password:p.value});if(error){msg(error.message);return}msg("");draw()}))}
+(async()=>{let ok=false;try{const{data}=await sb.auth.getSession();ok=!!(data&&data.session)}catch(e){}ok?draw():login()})();
+</script></body></html>
