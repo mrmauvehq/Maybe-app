@@ -14,8 +14,14 @@
   button { background: #5b2ea6; color: #fff; border: 0; border-radius: 8px; padding: 10px 16px; font: inherit; cursor: pointer; }
   .turn { margin: 14px 0; }
   .q { font-weight: 600; }
-  .a { white-space: pre-wrap; background: #f4f0fa; border-radius: 8px; padding: 10px; margin-top: 6px; }
+  .a { line-height: 1.5; overflow-wrap: anywhere; background: #f4f0fa; border-radius: 8px; padding: 10px; margin-top: 6px; }
   .card { border: 1px solid #5b2ea6; border-radius: 8px; padding: 10px; margin-top: 8px; background: #fff; white-space: normal; }
+  .a p { margin: 0 0 12px; white-space: pre-line; }
+  .a ul, .a ol { margin: 0 0 12px; padding-left: 24px; }
+  .a li { margin: 0 0 6px; }
+  .a details { border-top: 1px solid #d9cfea; padding-top: 10px; font-size: 14px; }
+  .a summary { cursor: pointer; padding: 6px 0; font-weight: 600; }
+  .a details a { color: #5b2ea6; }
   .muted { color: #6b6580; font-size: 13px; }
 </style>
 </head>
@@ -41,7 +47,6 @@
 const SUPABASE_URL = "https://fkehodlaxbdtpeifkzcg.supabase.co";
 const SUPABASE_ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZrZWhvZGxheGJkdHBlaWZremNnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3MjkzNjQsImV4cCI6MjExMTMwNTM2NH0.YOaeb58PqQPUgLfEeg4dghO_kz_JR_bON3O38dL3p2A";
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON);
-let history = [];
 let prevRequestId = null;
 
 document.getElementById("signin").onclick = async () => {
@@ -53,33 +58,69 @@ document.getElementById("signin").onclick = async () => {
   document.getElementById("chat").style.display = "block";
 };
 document.getElementById("newchat").onclick = () => {
-  history = []; prevRequestId = null;
+  prevRequestId = null;
   document.getElementById("turns").innerHTML = "";
   document.getElementById("status").textContent = "New conversation.";
 };
-// Links in the sources open; everything else stays plain text.
-function linked(text) {
+// The answer is laid out here, from plain text only: nothing in it is ever
+// read as code. Only a source's own https link can be tapped.
+const el = (tag, text) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; return e; };
+const SOURCES = "\n\nThe Basis of Our Read\n";
+function layOut(text) {
   const box = document.createElement("div");
-  for (const part of text.split(/(https:\/\/[^\s]+)/)) {
-    if (part.startsWith("https://")) {
-      const a = document.createElement("a");
-      a.href = part; a.textContent = part; a.target = "_blank"; a.rel = "noopener noreferrer"; a.style.wordBreak = "break-all";
-      box.appendChild(a);
-    } else box.appendChild(document.createTextNode(part));
+  let list = null, para = null, kind = "";
+  const lines = text.split("\n");
+  for (const line of lines) {
+    const m = /^(?:([-\u2022*])|(\d{1,2})[.)])\s+(.*)$/.exec(line.trim());
+    if (m) {
+      const k = m[1] ? "ul" : "ol";
+      if (!list || kind !== k) { list = el(k); kind = k; box.appendChild(list); }
+      const li = el("li", m[3]); if (k === "ol") li.value = Number(m[2]); // the number written is the number shown
+      list.appendChild(li); para = null;
+    } else if (!line.trim()) { para = null; if (kind === "ul") list = null; }
+    else { list = null; if (para) para.textContent += "\n" + line; else { para = el("p", line); box.appendChild(para); } }
+  }
+  // The answer's first sentence stands out, unless the reply is a letter.
+  const top = box.firstChild;
+  if (top && top.tagName === "P" && !/^Subject:/i.test(top.textContent)) {
+    const m = /^[\s\S]*?[.!?](?=\s|$)/.exec(top.textContent);
+    if (m && m[0].length <= 220) { const rest = top.textContent.slice(m[0].length); top.textContent = ""; top.appendChild(el("strong", m[0])); top.appendChild(document.createTextNode(rest)); }
   }
   return box;
 }
+function sources(text) {
+  const rows = text.split("\n").filter(Boolean);
+  const d = el("details"); d.appendChild(el("summary", "Sources (" + rows.length + ")"));
+  const ul = el("ul"); d.appendChild(ul);
+  for (const row of rows) {
+    const m = /^- (.*?)\.? (https:\/\/\S+)$/.exec(row), li = el("li"); ul.appendChild(li);
+    let url = null; try { url = m && new URL(m[2]); } catch { url = null; }
+    if (!url || url.protocol !== "https:" || url.username || url.password) { li.textContent = row.slice(2); continue; }
+    const cut = m[1].lastIndexOf(". Checked "), a = el("a", cut > 0 ? m[1].slice(0, cut) : m[1]);
+    a.href = url.href; a.target = "_blank"; a.rel = "noopener noreferrer"; li.appendChild(a);
+    li.appendChild(document.createTextNode(" (" + url.hostname.replace(/^www\./, "") + (cut > 0 ? ", checked " + m[1].slice(cut + 10) : "") + ")"));
+  }
+  return d;
+}
+// Code adds the sources and the card last, and the server refuses a draft that
+// writes anything like them. So the last mark is ours; anything that does not
+// read as a source or a card is shown as plain words, never hidden.
 function renderReply(text) {
-  const marker = "\n\n[[simple-card]]";
-  const i = text.indexOf(marker);
-  if (i < 0) return linked(text);
-  const card = JSON.parse(text.slice(i + marker.length));
-  const div = document.createElement("div");
-  div.className = "card";
-  div.textContent = card.name + " - " + card.city + "\n" + card.address + "\n" + card.price;
-  const wrap = linked(text.slice(0, i));
-  const out = document.createElement("div");
-  out.appendChild(wrap); out.appendChild(div);
+  const marker = "\n\n[[simple-card]]", out = document.createElement("div");
+  const i = text.lastIndexOf(marker);
+  let said = text, card = null;
+  if (i >= 0) {
+    try { card = JSON.parse(text.slice(i + marker.length)); } catch { card = null; }
+    if (card && typeof card === "object" && typeof card.name === "string" && card.name.trim() && ["city", "address", "price"].every((k) => card[k] === undefined || typeof card[k] === "string")) said = text.slice(0, i); else card = null;
+  }
+  const at = said.lastIndexOf(SOURCES), rows = at < 0 ? "" : said.slice(at + SOURCES.length);
+  const lines = rows.split("\n").filter(Boolean), good = lines.length > 0 && lines.every((x) => x.startsWith("- "));
+  out.appendChild(layOut(good ? said.slice(0, at) : said));
+  if (good) out.appendChild(sources(rows));
+  if (card) {
+    const div = el("div", [card.name + (card.city ? " - " + card.city : ""), card.address, card.price].filter(Boolean).join("\n"));
+    div.className = "card"; div.style.whiteSpace = "pre-line"; out.appendChild(div);
+  }
   return out;
 }
 document.getElementById("send").onclick = async () => {
@@ -89,27 +130,32 @@ document.getElementById("send").onclick = async () => {
   const turns = document.getElementById("turns");
   const t = document.createElement("div"); t.className = "turn";
   const qd = document.createElement("div"); qd.className = "q"; qd.textContent = q; t.appendChild(qd);
-  const ad = document.createElement("div"); ad.className = "a"; ad.textContent = "Working..."; t.appendChild(ad);
+  const ad = document.createElement("div"); ad.className = "a"; t.appendChild(ad);
   turns.appendChild(t);
-  const requestId = crypto.randomUUID();
-  const { data, error } = await sb.functions.invoke("concierge-simple", {
-    body: { message: q, history: history, request_id: requestId, prev_request_id: prevRequestId, presentation: 1 },
-  });
-  let reply = null;
+  const began = Date.now(), wait = () => { ad.textContent = "Working on it. Most answers take 10 to 15 seconds. " + Math.round((Date.now() - began) / 1000) + " s"; };
+  wait(); const clock = setInterval(wait, 1000);
+  const send = document.getElementById("send"), fresh = document.getElementById("newchat"); send.disabled = fresh.disabled = true;
+  let reply = null, requestId = null;
+  try {
+  requestId = crypto.randomUUID();
+  let data = null, error = null;
+  try { ({ data, error } = await sb.functions.invoke("concierge-simple", {
+    body: { message: q, history: [], request_id: requestId, prev_request_id: prevRequestId, presentation: 1 },
+  })); } catch (e) { error = e; }
   if (!error && data && data.reply) reply = data.reply;
   if (!reply) {
     // read the stored reply back from the mailbox, as the app does
     for (let i = 0; i < 20 && !reply; i++) {
-      const { data: rows } = await sb.from("concierge_mailbox").select("status, reply").eq("request_id", requestId).maybeSingle();
+      const { data: rows } = await Promise.resolve(sb.from("concierge_mailbox").select("status, reply").eq("request_id", requestId).maybeSingle()).catch(() => ({ data: null }));
       if (rows && rows.status === "done" && rows.reply) reply = rows.reply;
       else await new Promise((r) => setTimeout(r, 1500));
     }
   }
+  } catch (e) { console.error(e); } finally { clearInterval(clock); send.disabled = fresh.disabled = false; }
   if (!reply) { ad.textContent = "No answer came back."; return; }
-  const rendered = renderReply(reply);
-  if (typeof rendered === "string") ad.textContent = rendered; else { ad.textContent = ""; ad.appendChild(rendered); }
-  history.push({ role: "user", text: q });
-  history.push({ role: "assistant", text: reply.split("\n\n[[simple-card]]")[0] });
+  let rendered;
+  try { rendered = renderReply(reply); } catch { rendered = el("p", reply); }
+  ad.textContent = ""; ad.appendChild(rendered);
   prevRequestId = requestId;
 };
 </script>
