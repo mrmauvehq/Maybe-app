@@ -31,6 +31,8 @@
   .webbox .wb-srcs a { color: #5b2ea6; }
   .webbox .wb-sub { margin-bottom: 2px; }
   .wb-note { color: #6b6580; font-size: 13px; margin-top: 6px; }
+  .frsrc { border-top: 1px solid #e3ddf0; padding-top: 8px; margin-top: 8px; font-size: 13px; color: #6b6580; }
+  .frsrc a { color: #5b2ea6; }
 </style>
 </head>
 <body>
@@ -175,6 +177,7 @@ async function fetchWebBox(requestId, signal, turnEl, answerEl) {
     : w.state === "duplicate" ? "duplicate" : "failed";
   if (kind === "duplicate") { line.remove(); if (st.mode === "fill") answerEl.style.display = ""; return; }
   if (kind === "box") {
+    dropHedgeLine(answerEl); // a web answer stands below: the today's-facts hedge line comes out (display fix, Dec 30, 2026)
     const boxEl = renderWebBox(w.box);
     line.replaceWith(boxEl);
     const sugg = renderSuggestions(w.box);
@@ -187,6 +190,42 @@ async function fetchWebBox(requestId, signal, turnEl, answerEl) {
   }
   if (st.mode === "updates") { line.remove(); return; } // the records answer stands alone
   line.textContent = kind === "nothing" ? WEB_LINE_NOTHING : kind === "budget" ? WEB_LINE_BUDGET : WEB_LINE_FAILED;
+}
+// ---- Display fixes (Dec 30, 2026) --------------------------------
+// 1) The Front Row source line. When the answer's own response
+// carries the stories the answer used (company, date, link - set
+// by the function from what the checker backed, never from what
+// merely rode in the folder), each is shown under the answer as
+// its source: the company, the date, and a link that opens the
+// release. Only https links render, as everywhere on this page.
+// An answer that arrived through the mailbox carries none of
+// this data - the mailbox holds the reply text only - so no
+// source line appears there.
+function renderFrontRowSources(list) {
+  const out = [];
+  for (const s of (Array.isArray(list) ? list : [])) {
+    if (!s || typeof s.company !== "string" || typeof s.link !== "string") continue;
+    let u = null; try { u = new URL(s.link); } catch { u = null; }
+    if (!u || u.protocol !== "https:") continue;
+    const d = el("div"); d.className = "frsrc";
+    d.appendChild(document.createTextNode("Front Row: " + s.company + (s.date ? ", " + s.date : "") + " - "));
+    const a = el("a", "Read the release"); a.href = u.href; a.target = "_blank"; a.rel = "noopener noreferrer"; d.appendChild(a);
+    out.push(d);
+  }
+  return out;
+}
+// 2) The today's-facts hedge line. Code appends it to the answer
+// when part of the question depends on today's facts: "We cannot
+// confirm ... here, because that changes over time." When a web
+// box answer lands below the answer, that line comes out of the
+// DISPLAY - the web answer is the part that speaks to today's
+// facts. When no box lands (nothing found, blocked, failed,
+// timed out, budget), the line stays exactly as shipped. This is
+// display only: the stored answer in the mailbox keeps the line;
+// only what this page shows changes, and only on a box.
+const WEB_HEDGE_RE = /^We cannot confirm [\s\S]+ here, because that changes over time\.$/;
+function dropHedgeLine(answerEl) {
+  for (const p of answerEl.querySelectorAll("p")) if (WEB_HEDGE_RE.test(p.textContent.trim())) p.remove();
 }
 // The answer is laid out here, from plain text only: nothing in it is ever
 // read as code. Only a source's own https link can be tapped.
@@ -283,6 +322,10 @@ document.getElementById("send").onclick = async () => {
   let rendered;
   try { rendered = renderReply(reply); } catch { rendered = el("p", reply); }
   ad.textContent = ""; ad.appendChild(rendered);
+  // The Front Row source line(s), under the answer: only on a
+  // direct answer whose response carried the used stories. A
+  // mailbox answer carries none, so none shows there.
+  if (webData && !viaMailbox && Array.isArray(webData.frontrow)) for (const d of renderFrontRowSources(webData.frontrow)) ad.appendChild(d);
   prevRequestId = requestId;
   // The web box, when the answer's response said a search is
   // running: a separate delivery, fetched now, never waited for.
