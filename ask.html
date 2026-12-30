@@ -23,10 +23,18 @@
   .a summary { cursor: pointer; padding: 6px 0; font-weight: 600; }
   .a details a { color: #5b2ea6; }
   .muted { color: #6b6580; font-size: 13px; }
+  .webstatus { color: #6b6580; font-size: 13.5px; font-style: italic; margin-top: 8px; }
+  .webbox { border: 1px solid #5b2ea6; border-radius: 8px; padding: 10px; margin-top: 8px; background: #fff; line-height: 1.5; overflow-wrap: anywhere; }
+  .webbox .wb-title { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #5b2ea6; margin-bottom: 6px; }
+  .webbox p { margin: 0 0 10px; white-space: pre-line; }
+  .webbox .wb-srcs { border-top: 1px solid #e3ddf0; padding-top: 8px; font-size: 13px; }
+  .webbox .wb-srcs a { color: #5b2ea6; }
+  .webbox .wb-sub { margin-bottom: 2px; }
+  .wb-note { color: #6b6580; font-size: 13px; margin-top: 6px; }
 </style>
 </head>
 <body>
-<div id="bar">TEST PAGE - ASK THE NEW VERSION</div>
+<div id="bar">TEST PAGE - ASK THE NEW VERSION + WEB BOX (BUILD OF DEC 29, 2026 - NOT DEPLOYED)</div>
 <main>
   <div id="auth">
     <div class="q">Sign in</div>
@@ -59,9 +67,127 @@ document.getElementById("signin").onclick = async () => {
 };
 document.getElementById("newchat").onclick = () => {
   prevRequestId = null;
+  webGen++; webTurns.clear(); // a box still in flight for the old conversation is dropped when it lands
   document.getElementById("turns").innerHTML = "";
   document.getElementById("status").textContent = "New conversation.";
 };
+// ---- From the web box (build of Dec 29, 2026; NOT deployed) ----
+// The answer's response may say a web search is running for that
+// turn. The box is a separate delivery: this page makes the
+// web_box call, and what comes back is shown whole under its own
+// title, or dropped. A delivery is applied only to its own turn
+// in its own conversation; a late or duplicate one never shows.
+// The lines are Jay's wording, verbatim. The searching line
+// replaces the absence wording - on a "fill" turn the records
+// answer (which could only say it cannot confirm) is held back
+// while the line stands, and the box takes the line's place.
+const WEB_LINE_SEARCHING = "We don't have a confirmed answer in front of us, so we're searching the web now.";
+const WEB_LINE_CHECKING = "Checking the web for updates";
+const WEB_LINE_NOTHING = "We searched the web and didn't find a clear answer.";
+const WEB_LINE_FAILED = "We couldn't finish the web search.";
+const WEB_LINE_BUDGET = "We couldn't confirm this in our records. Web search is unavailable right now.";
+const WEB_LINE_UNSAVED = "This web answer won't be saved. Open the sources you want to keep.";
+const WEB_BOX_SUB = "Google's answer · Unchecked by Mauve";
+let webGen = 0;
+const webTurns = new Map(); // requestId -> { gen, state, mode }
+const WB_MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+function searchedOnLabel(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ""));
+  return m ? "Searched on " + WB_MONTHS[Number(m[2]) - 1] + " " + Number(m[3]) + ", " + m[1] : "Searched on " + String(iso || "");
+}
+function renderWebBox(box) {
+  const wrap = el("div"); wrap.className = "webbox";
+  const title = el("div", "From the web"); title.className = "wb-title"; wrap.appendChild(title);
+  const sub = el("div", WEB_BOX_SUB); sub.className = "wb-sub muted"; wrap.appendChild(sub);
+  const when = el("div", searchedOnLabel(box.searchedOn)); when.className = "wb-date muted"; wrap.appendChild(when);
+  for (const para of String(box.text || "").split(/\n{2,}/)) if (para.trim()) wrap.appendChild(el("p", para.trim()));
+  const srcs = Array.isArray(box.sources) ? box.sources : [];
+  if (srcs.length) {
+    const d = el("div"); d.className = "wb-srcs";
+    srcs.forEach((s, i) => {
+      let u = null; try { u = new URL(s.url); } catch { u = null; }
+      if (!u || u.protocol !== "https:") return;
+      if (i) d.appendChild(document.createTextNode(" · "));
+      const a = el("a", s.title || u.hostname); a.href = u.href; a.target = "_blank"; a.rel = "noopener noreferrer"; d.appendChild(a);
+    });
+    wrap.appendChild(d);
+  }
+  return wrap;
+}
+// Google's search suggestions, isolated from our page (post-
+// review item 7, strengthened in fix round 2, item 5). Google's
+// display terms for grounded results require the Search
+// Suggestions to be shown exactly as Google returns them - not
+// modified, and not interspersed with other content. So they
+// render in their OWN block, a sibling after the box, never
+// inside it - and since fix round 2 the snippet lives inside a
+// SHADOW ROOT on that block. Round 1's "all: initial" reset was
+// not isolation: it stopped inherited values only, while our
+// page's rules could still match Google's elements and theirs
+// could still match ours. A shadow root is a real boundary in
+// both directions - document styles cannot reach in, the
+// snippet's styles cannot leak out. The terms are still met:
+// the snippet's bytes are inserted unmodified, as the shadow
+// root's whole content; nothing of ours is placed inside it;
+// the block is shown with the box, in our app, to the person
+// who asked. Encapsulation changes neither the content nor its
+// placement - only which styles can touch it. Only the host's
+// own placement (a block, a margin) is ours, and the host sits
+// outside the shadow.
+function renderSuggestions(box) {
+  if (!box.suggestionsHtml) return null;
+  const host = el("div"); host.className = "wb-sugg-host";
+  host.setAttribute("style", "display: block; margin-top: 8px;");
+  const root = host.attachShadow({ mode: "open" });
+  root.innerHTML = box.suggestionsHtml; // Google's suggestions, byte for byte as returned, inside the shadow root
+  return host;
+}
+async function fetchWebBox(requestId, signal, turnEl, answerEl) {
+  const st = { gen: webGen, state: "searching", mode: signal.mode === "updates" ? "updates" : "fill" };
+  webTurns.set(requestId, st);
+  const line = el("div", st.mode === "fill" ? WEB_LINE_SEARCHING : WEB_LINE_CHECKING);
+  line.className = "webstatus";
+  if (st.mode === "fill") answerEl.style.display = "none"; // the line replaces the absence wording; never both
+  turnEl.appendChild(line);
+  const call = (async () => {
+    try {
+      // The page sends only the question id. The question that
+      // gets searched is the one the function stamped on the
+      // turn's own row - the page cannot change it, start one
+      // that was not allowed, or run the same one twice.
+      const { data, error } = await sb.functions.invoke("concierge-simple", { body: { action: "web_box", request_id: requestId } });
+      return error ? "failed" : data;
+    } catch { return "failed"; }
+  })();
+  const guard = new Promise((r) => setTimeout(() => r("guard"), 25000));
+  const got = await Promise.race([call, guard]);
+  // Late or duplicate: the conversation moved on, or this turn
+  // already ended. Drop it - never show it, never count it again.
+  if (st.gen !== webGen || webTurns.get(requestId) !== st || st.state !== "searching") return;
+  st.state = "done";
+  const w = got && got !== "guard" && got !== "failed" ? got.web : null;
+  const kind = got === "guard" ? "timeout"
+    : !w ? "failed"
+    : w.state === "box" ? "box"
+    : w.state === "nothing" ? "nothing"
+    : w.state === "timeout" ? "timeout"
+    : w.state === "budget_blocked" ? "budget"
+    : w.state === "duplicate" ? "duplicate" : "failed";
+  if (kind === "duplicate") { line.remove(); if (st.mode === "fill") answerEl.style.display = ""; return; }
+  if (kind === "box") {
+    const boxEl = renderWebBox(w.box);
+    line.replaceWith(boxEl);
+    const sugg = renderSuggestions(w.box);
+    if (sugg) boxEl.after(sugg); // Google's suggestions: their own isolated block, after the box
+    // A web-only answer (the records had nothing) carries the
+    // not-saved note; an updates turn's answer is Mauve's own
+    // and is saved as always, so no note rides there.
+    if (st.mode === "fill") { const n = el("div", WEB_LINE_UNSAVED); n.className = "wb-note"; (sugg || boxEl).after(n); }
+    return;
+  }
+  if (st.mode === "updates") { line.remove(); return; } // the records answer stands alone
+  line.textContent = kind === "nothing" ? WEB_LINE_NOTHING : kind === "budget" ? WEB_LINE_BUDGET : WEB_LINE_FAILED;
+}
 // The answer is laid out here, from plain text only: nothing in it is ever
 // read as code. Only a source's own https link can be tapped.
 const el = (tag, text) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; return e; };
@@ -135,7 +261,7 @@ document.getElementById("send").onclick = async () => {
   const began = Date.now(), wait = () => { ad.textContent = "Working on it. Most answers take 10 to 15 seconds. " + Math.round((Date.now() - began) / 1000) + " s"; };
   wait(); const clock = setInterval(wait, 1000);
   const send = document.getElementById("send"), fresh = document.getElementById("newchat"); send.disabled = fresh.disabled = true;
-  let reply = null, requestId = null;
+  let reply = null, requestId = null, webData = null, viaMailbox = false;
   try {
   requestId = crypto.randomUUID();
   let data = null, error = null;
@@ -143,11 +269,12 @@ document.getElementById("send").onclick = async () => {
     body: { message: q, history: [], request_id: requestId, prev_request_id: prevRequestId, presentation: 1 },
   })); } catch (e) { error = e; }
   if (!error && data && data.reply) reply = data.reply;
+  if (data) webData = data;
   if (!reply) {
     // read the stored reply back from the mailbox, as the app does
     for (let i = 0; i < 20 && !reply; i++) {
       const { data: rows } = await Promise.resolve(sb.from("concierge_mailbox").select("status, reply").eq("request_id", requestId).maybeSingle()).catch(() => ({ data: null }));
-      if (rows && rows.status === "done" && rows.reply) reply = rows.reply;
+      if (rows && rows.status === "done" && rows.reply) { reply = rows.reply; viaMailbox = true; }
       else await new Promise((r) => setTimeout(r, 1500));
     }
   }
@@ -157,6 +284,14 @@ document.getElementById("send").onclick = async () => {
   try { rendered = renderReply(reply); } catch { rendered = el("p", reply); }
   ad.textContent = ""; ad.appendChild(rendered);
   prevRequestId = requestId;
+  // The web box, when the answer's response said a search is
+  // running: a separate delivery, fetched now, never waited for.
+  // An answer that arrived through the mailbox NEVER starts one
+  // (Jay's condition 4, Dec 29, 2026): the mailbox carries no web
+  // signal, so no searching or checking line may stand over a
+  // mailbox answer, and no box follows it - the turn keeps only
+  // the count its own answer earned.
+  if (!viaMailbox && webData && webData.web && webData.web.state === "searching") fetchWebBox(requestId, webData.web, t, ad);
 };
 </script>
 </body>
